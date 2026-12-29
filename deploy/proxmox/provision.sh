@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================
-#  Pasang & jalankan Portal Hotspot QRIS di dalam Debian/Ubuntu
-#  (LXC atau VM). Dijalankan sebagai root.
+#  Pasang & jalankan Portal Hotspot QRIS di dalam Debian 12/13,
+#  Ubuntu 22.04/24.04 (LXC atau VM). Dijalankan sebagai root.
 #
 #  Contoh:
 #    REPO_URL=https://github.com/thiends-88/HOTSPOT.git \
@@ -16,6 +16,9 @@
 #    MIKROTIK_MODE (default pool) | api
 #    HOTSPOT_LOGIN_URL (default http://192.168.88.1/login)
 #    FORCE_ENV=1  -> tulis ulang .env walau sudah ada
+#    SKIP_DNS_FIX=1 -> jangan sentuh resolv.conf (lihat bagian 0)
+#    DNS_FALLBACK  -> DNS cadangan bila resolv.conf bermasalah
+#                     (default "1.1.1.1 9.9.9.9")
 # ============================================================
 set -euo pipefail
 
@@ -29,16 +32,71 @@ MIKROTIK_MODE="${MIKROTIK_MODE:-pool}"
 HOTSPOT_LOGIN_URL="${HOTSPOT_LOGIN_URL:-http://192.168.88.1/login}"
 FORCE_ENV="${FORCE_ENV:-0}"
 
-log() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
-warn() { printf '\033[1;33m  ! %s\033[0m\n' "$*"; }
+DNS_FALLBACK="${DNS_FALLBACK:-1.1.1.1 9.9.9.9}"
+SKIP_DNS_FIX="${SKIP_DNS_FIX:-0}"
 
-[[ $EUID -eq 0 ]] || { echo "Jalankan sebagai root." >&2; exit 1; }
+log()  { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
+info() { printf '  %s\n' "$*"; }
+warn() { printf '\033[1;33m  ! %s\033[0m\n' "$*"; }
+die()  { printf '\n\033[1;31m!! %s\033[0m\n' "$*" >&2; exit 1; }
+
+[[ $EUID -eq 0 ]] || die "Jalankan sebagai root."
+
+# ---------- 0. sistem & DNS ----------
+if [[ -r /etc/os-release ]]; then
+  # shellcheck disable=SC1091
+  DISTRO="$(. /etc/os-release && printf '%s %s' "${NAME:-}" "${VERSION_ID:-}")"
+else
+  DISTRO="tidak diketahui"
+fi
+log "Sistem: ${DISTRO}"
+info "Kernel: $(uname -r)"
+
+dns_ok() {
+  getent hosts deb.debian.org >/dev/null 2>&1 && return 0
+  getent hosts archive.ubuntu.com >/dev/null 2>&1 && return 0
+  getent hosts deb.nodesource.com >/dev/null 2>&1 && return 0
+  return 1
+}
+
+# Di LXC Ubuntu 24.04, systemd-resolved sering gagal start karena keterbatasan
+# container dan meninggalkan /etc/resolv.conf -> 127.0.0.53 (stub) yang tidak
+# pernah menjawab. Akibatnya apt & npm gagal me-resolve domain. Perbaiki hanya
+# bila DNS memang tidak jalan, dan hanya di dalam container.
+if ! dns_ok; then
+  if [[ "$SKIP_DNS_FIX" == "1" ]]; then
+    warn "DNS tidak menjawab, dan SKIP_DNS_FIX=1 — dilewati sesuai permintaan"
+  elif [[ "$(systemd-detect-virt --container 2>/dev/null || echo none)" != "none" ]]; then
+    warn "DNS tidak menjawab di dalam container — memperbaiki resolv.conf"
+    NAMESERVERS="$(awk '/^nameserver/ && $2 != "127.0.0.53" && $2 != "127.0.0.1" && $2 != "::1" {print $2}' \
+      /run/systemd/resolve/resolv.conf 2>/dev/null | awk '!seen[$0]++' | head -3 || true)"
+    [[ -n "$NAMESERVERS" ]] || NAMESERVERS="$DNS_FALLBACK"
+    if systemctl list-unit-files 2>/dev/null | grep -q '^systemd-resolved\.service'; then
+      systemctl disable --now systemd-resolved >/dev/null 2>&1 || true
+      info "systemd-resolved dinonaktifkan"
+    fi
+    [[ -L /etc/resolv.conf ]] && rm -f /etc/resolv.conf
+    {
+      for ns in $NAMESERVERS; do echo "nameserver $ns"; done
+      echo "options timeout:2 attempts:2"
+    } > /etc/resolv.conf
+    info "resolv.conf ditulis: $(tr '\n' ' ' < /etc/resolv.conf)"
+    if dns_ok; then
+      info "DNS pulih"
+    else
+      warn "DNS masih gagal — apt mungkin error. Set DNS container dari host:"
+      warn "  pct set <CTID> --nameserver 1.1.1.1"
+    fi
+  else
+    warn "DNS tidak menjawab (bukan container) — periksa jaringan server"
+  fi
+fi
 
 # ---------- 1. paket dasar ----------
 log "Memasang paket dasar"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq curl git ca-certificates openssl sqlite3 iproute2 >/dev/null
+apt-get update -qq || die "apt-get update gagal — periksa koneksi/DNS container."
+apt-get install -y -qq curl git ca-certificates gnupg openssl sqlite3 iproute2 >/dev/null
 
 # ---------- 2. Node.js 22 ----------
 NODE_MAJOR=0
@@ -47,8 +105,13 @@ if command -v node >/dev/null 2>&1; then
 fi
 if [[ "$NODE_MAJOR" -lt 22 ]]; then
   log "Memasang Node.js 22 (NodeSource)"
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
+  curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null \
+    || die "Gagal menyiapkan repo NodeSource (cek koneksi internet)."
   apt-get install -y -qq nodejs >/dev/null
+  NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+  if [[ "$NODE_MAJOR" -lt 22 ]]; then
+    die "Node.js masih $(node -v 2>/dev/null || echo 'tidak ada') — aplikasi butuh v22.13+. Di Ubuntu 24.04 paket 'nodejs' bawaan hanya v18; pastikan repo NodeSource terpasang lalu ulangi."
+  fi
 fi
 log "Node.js $(node -v) siap"
 

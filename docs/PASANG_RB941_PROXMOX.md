@@ -48,9 +48,27 @@ CT_IP=192.168.88.10/24 CT_GW=192.168.88.1 \
 ADMIN_PASSWORD=SandiKuatAnda123 bash create-lxc.sh
 ```
 
-Skrip membuat LXC Debian 12 (1 core, 1 GB RAM, 8 GB disk, bridge `vmbr0`, IP statis),
+Skrip membuat LXC (1 core, 1 GB RAM, 8 GB disk, bridge `vmbr0`, IP statis),
 memasang Node.js 22 + aplikasi + layanan `systemd`, lalu menampilkan alamat portal
 dan sandi admin. Selesai dalam ± 3–5 menit.
+
+Sistem operasi container bisa dipilih — tambahkan `CT_TEMPLATE`:
+
+| `CT_TEMPLATE` | Keterangan |
+|---|---|
+| `debian-12` *(default)* | Paling ringan; jalur yang paling sering diuji |
+| `ubuntu-24.04` | LTS 24.04; skrip otomatis memakai `nesting=1,keyctl=1` dan memperbaiki DNS container bila `systemd-resolved` bermasalah |
+| `debian-13` / `ubuntu-22.04` | Bila template tersedia di repo Proxmox Anda |
+
+```bash
+CT_TEMPLATE=ubuntu-24.04 \
+CT_IP=192.168.88.10/24 CT_GW=192.168.88.1 \
+ADMIN_PASSWORD=SandiKuatAnda123 bash create-lxc.sh
+```
+
+> Jangan mengandalkan Node.js dari repo Ubuntu 24.04: di sana hanya tersedia v18
+> dan aplikasi ini butuh **v22.13+**. `provision.sh` selalu memasang Node 22 dari
+> NodeSource dan berhenti dengan pesan jelas bila versinya masih kurang.
 
 Bila ingin membuat container saja lalu memasang manual:
 
@@ -66,11 +84,12 @@ lebih nyaman membuat container lewat antarmuka web.
 Di web UI Proxmox (`https://IP-PROXMOX:8006`):
 
 1. **Datacenter → node → local (storage) → CT Templates → Templates** → unduh
-   `debian-12-standard`.
+   `debian-12-standard` (atau `ubuntu-24.04-standard` bila ingin Ubuntu).
 2. Klik **Create CT**:
    - Hostname: `hotspot-qris`
    - Password: sandi root container
-   - Template: `debian-12-standard`
+   - Template: `debian-12-standard` (atau `ubuntu-24.04-standard`)
+   - **Advanced → Features**: centang `nesting` (Ubuntu: tambahkan `keyctl`)
    - Disk: **8 GB**
    - CPU: **1 core**
    - Memory: **1024 MB**, Swap: 256 MB
@@ -78,8 +97,9 @@ Di web UI Proxmox (`https://IP-PROXMOX:8006`):
      Gateway `192.168.88.1`, DNS `1.1.1.1`
 3. **Finish** → Start → buka **Console**.
 
-> Alternatif VM (isolasi lebih baik): buat VM Debian 12, 1 vCPU, 2 GB RAM, 16 GB disk,
-> network bridge `vmbr0`, lalu ikuti langkah A2 yang sama.
+> Alternatif VM (isolasi lebih baik): buat VM Debian 12 atau Ubuntu 24.04, 1 vCPU,
+> 2 GB RAM, 16 GB disk, network bridge `vmbr0`, lalu ikuti langkah A2 yang sama.
+> Di VM, `keyctl`/`nesting` tidak diperlukan.
 
 ### A2. Pasang aplikasi di dalam container
 

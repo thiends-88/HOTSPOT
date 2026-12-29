@@ -35,7 +35,33 @@ dari konfigurasi bersih.
 
 ## Bagian A — Server portal di Proxmox
 
-### A1. Buat container (disarankan, paling ringan)
+### A0. Cara cepat: satu skrip (disarankan)
+
+Di **host Proxmox** (bukan di dalam container):
+
+```bash
+apt install -y git
+git clone https://github.com/thiends-88/HOTSPOT.git /root/HOTSPOT
+cd /root/HOTSPOT/deploy/proxmox
+
+CT_IP=192.168.88.10/24 CT_GW=192.168.88.1 \
+ADMIN_PASSWORD=SandiKuatAnda123 bash create-lxc.sh
+```
+
+Skrip membuat LXC Debian 12 (1 core, 1 GB RAM, 8 GB disk, bridge `vmbr0`, IP statis),
+memasang Node.js 22 + aplikasi + layanan `systemd`, lalu menampilkan alamat portal
+dan sandi admin. Selesai dalam ± 3–5 menit.
+
+Bila ingin membuat container saja lalu memasang manual:
+
+```bash
+CT_IP=192.168.88.10/24 CT_GW=192.168.88.1 SKIP_PROVISION=1 bash create-lxc.sh
+```
+
+Lanjutkan dengan langkah A2 di bawah. Langkah A1 (GUI) tetap disediakan bila Anda
+lebih nyaman membuat container lewat antarmuka web.
+
+### A1. Buat container lewat GUI (alternatif, paling ringan)
 
 Di web UI Proxmox (`https://IP-PROXMOX:8006`):
 
@@ -112,6 +138,11 @@ Di host (bukan container): **System → Network → vmbr0 → Edit**, set IPv4 s
 
 ## Bagian B — Konfigurasi router RB941
 
+> **RouterOS v6.42.12 Anda:** skrip `hap-lite-rb941.rsc` sudah disesuaikan untuk v6 —
+> memakai pengecekan `:if ([:len [.. find ..]] = 0)` dan **bukan** `:do … on-error`
+> yang tidak tersedia di versi lama. `wireless` sudah menyatu di paket utama v6,
+> jadi tidak perlu memasang paket tambahan seperti di v7.
+
 ### B1. Reset bersih
 
 **Cara tombol:** tahan tombol **Reset** di belakang, colok daya, lepaskan setelah
@@ -163,7 +194,18 @@ server portal & host Proxmox, hotspot, walled garden, profil paket, dan firewall
 /ip service set winbox address=192.168.88.0/24
 ```
 
-### B6. Cek cepat
+### B6. Catatan khusus RouterOS v6.42.12
+
+| Hal | Keterangan |
+|---|---|
+| Kesesuaian skrip | Semua perintah yang dipakai (`/ip hotspot`, `walled-garden ip`, `user profile`, `security-profile`, `bridge`) tersedia di v6.42 |
+| WiFi | `wireless` sudah termasuk di paket utama v6 — tidak perlu unduh paket |
+| Upgrade | v6.42.12 (2019) sudah sangat lama dan punya celah keamanan yang sudah diperbaiki di rilis berikutnya. Disarankan naik ke **v6.49.x** (long-term) setelah backup: `System → Packages → Check for Updates` |
+| Flash 16 MB | Bila upgrade gagal karena ruang tidak cukup, gunakan **Netinstall** (unduh paket `smips` dari mikrotik.com, netinstall via kabel LAN) |
+| Bila tetap di v6.42 | Pastikan firewall dasar terpasang (skrip melakukannya) dan `winbox` hanya dibuka untuk LAN: `/ip service set winbox address=192.168.88.0/24` |
+| Sebelum apa pun | Backup: `/system backup save name=sebelum-hotspot` dan `/export file=konfigurasi-awal` |
+
+### B7. Cek cepat
 
 ```rsc
 /interface bridge port print

@@ -212,7 +212,8 @@ dan `NODE_ENV=production` agar cookie admin memakai atribut `Secure`.
 
 - **[docs/PASANG_RB941_PROXMOX.md](docs/PASANG_RB941_PROXMOX.md)** — panduan khusus MikroTik hAP lite RB941 + server portal di Proxmox (LXC/VM).
 - **[docs/MULAI_DARI_NOL.md](docs/MULAI_DARI_NOL.md)** — panduan pemula: dari perangkat kosong sampai pelanggan bisa membeli voucher (termasuk rekomendasi QRIS statis vs Midtrans).
-- **[deploy/mikrotik/](deploy/mikrotik/)** — `setup-hotspot.rsc` (konfigurasi router sekali tempel) dan `login.html` (pengalih ke portal).
+- **[deploy/mikrotik/](deploy/mikrotik/)** — skrip router siap tempel (`hap-lite-rb941.rsc`, `setup-hotspot.rsc`) dan `login.html` (pengalih ke portal).
+- **[deploy/proxmox/](deploy/proxmox/)** — `create-lxc.sh` (buat LXC + pasang aplikasi sekali jalan) dan `provision.sh`.
 - **[docs/MIKROTIK.md](docs/MIKROTIK.md)** — topologi, perintah RouterOS, walled garden, redirect login, mode pool vs API, troubleshooting.
 - **[docs/PEMBAYARAN.md](docs/PEMBAYARAN.md)** — Midtrans, Tripay, QRIS statis, uji sandbox, cara verifikasi manual.
 - **[docs/OPERASIONAL.md](docs/OPERASIONAL.md)** — rutinitas harian, stok habis, refund, laporan, backup, FAQ.

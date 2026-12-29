@@ -67,15 +67,39 @@ cat <<EOF
 EOF
 
 # ---------- storage & template ----------
-TEMPLATE_STORAGE="${TEMPLATE_STORAGE:-$(pvesm status --content vztmpl 2>/dev/null | awk 'NR>1 && $3=="active" {print $1; exit}')}"
-[[ -n "$TEMPLATE_STORAGE" ]] || die "Tidak ada storage aktif untuk template (vztmpl)."
+# Dukungan PVE 6/7/8: coba filter --content dulu, lalu jatuh ke daftar bawaan.
+detect_storage() {
+  local content="$1"; shift
+  local s
+  for s in "$@"; do
+    [[ -n "$s" ]] || continue
+    if pvesm status -storage "$s" >/dev/null 2>&1; then
+      printf '%s' "$s"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if [[ -z "${TEMPLATE_STORAGE:-}" ]]; then
+  TEMPLATE_STORAGE="$(pvesm status --content vztmpl 2>/dev/null | awk 'NR>1 && $3=="active" {print $1; exit}')"
+fi
+if [[ -z "${TEMPLATE_STORAGE:-}" ]]; then
+  TEMPLATE_STORAGE="$(detect_storage vztmpl local local-lvm local-zfs || true)"
+fi
+[[ -n "${TEMPLATE_STORAGE:-}" ]] || die "Tidak ada storage untuk template (vztmpl). Set mis: TEMPLATE_STORAGE=local"
 log "Storage template: $TEMPLATE_STORAGE"
 
-STORAGE="${STORAGE:-$(pvesm status --content rootdir 2>/dev/null | awk 'NR>1 && $3=="active" {print $1; exit}')}"
-[[ -n "$STORAGE" ]] || die "Tidak ada storage aktif untuk rootfs (rootdir/images)."
+if [[ -z "${STORAGE:-}" ]]; then
+  STORAGE="$(pvesm status --content rootdir 2>/dev/null | awk 'NR>1 && $3=="active" {print $1; exit}')"
+fi
+if [[ -z "${STORAGE:-}" ]]; then
+  STORAGE="$(detect_storage rootdir local-lvm local local-zfs || true)"
+fi
+[[ -n "${STORAGE:-}" ]] || die "Tidak ada storage untuk rootfs. Set mis: STORAGE=local-lvm"
 log "Storage disk: $STORAGE"
 
-TPL_VOLID="$(pvesm list "$TEMPLATE_STORAGE" --content vztmpl 2>/dev/null | awk '/debian-12-standard/ {print $1}' | head -1 || true)"
+TPL_VOLID="$(pvesm list "$TEMPLATE_STORAGE" 2>/dev/null | awk '/debian-12-standard/ {print $1}' | head -1 || true)"
 if [[ -z "$TPL_VOLID" ]]; then
   log "Mengunduh template Debian 12"
   pveam update >/dev/null 2>&1 || warn "pveam update gagal (lanjutkan bila template sudah ada)"

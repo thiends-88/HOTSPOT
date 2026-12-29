@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Admin · Hotspot QRIS</title>
+<link rel="stylesheet" href="/assets/admin.css?v=8" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Cpath d='M8 15a11 11 0 0 1 16 0M11 19a7 7 0 0 1 10 0' stroke='%2322d3a7' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='23' r='1.8' fill='%2322d3a7'/%3E%3C/svg%3E" />
+</head>
+<body>
+
+<!-- ===== Login ===== -->
+<div class="login-wrap" id="loginView">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <div class="logo-badge">HS</div>
+    <h1>Masuk Dashboard</h1>
+    <p>Kelola paket, voucher, dan transaksi hotspot.</p>
+    <label class="field">
+      <span>Kata sandi admin</span>
+      <input type="password" name="password" id="loginPassword" required autofocus autocomplete="current-password" placeholder="••••••••" />
+    </label>
+    <p class="form-error" id="loginError" hidden></p>
+    <button class="btn btn-block" type="submit" id="loginBtn">Masuk</button>
+    <p class="login-hint">
+      Sandi default ada di file <code>.env</code> (ADMIN_PASSWORD).<br />
+      <span id="buildInfo" class="login-version">menghubungi server…</span>
+      <a href="#" id="reloadLink" class="login-version" style="display:inline;margin-left:6px">muat ulang paksa</a>
+    </p>
+  </form>
+</div>
+
+<!-- ===== Aplikasi ===== -->
+<div class="app" id="appView" hidden>
+  <aside class="sidebar">
+    <div class="side-brand">
+      <div class="logo-badge sm">HS</div>
+      <div><strong>Hotspot QRIS</strong><small id="sideSite">Admin panel</small></div>
+    </div>
+    <nav class="side-nav">
+      <button data-view="overview" class="active"><span>▦</span> Ringkasan</button>
+      <button data-view="packages"><span>◲</span> Paket</button>
+      <button data-view="vouchers"><span>▤</span> Voucher</button>
+      <button data-view="orders"><span>▣</span> Transaksi</button>
+      <button data-view="settings"><span>⚙</span> Pengaturan</button>
+      <button data-view="events"><span>☰</span> Log</button>
+    </nav>
+    <div class="side-foot">
+      <div class="chip-row" id="sideChips"></div>
+      <button class="btn btn-ghost btn-sm" id="logoutBtn">Keluar</button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="page-head">
+      <div>
+        <h1 id="pageTitle">Ringkasan</h1>
+        <p id="pageSub" class="muted"></p>
+      </div>
+      <div id="pageActions" class="page-actions"></div>
+    </header>
+    <div id="warnBar" class="warn-bar" hidden></div>
+    <div id="viewRoot"></div>
+  </main>
+</div>
+
+<div class="modal-scrim" id="modalScrim" hidden></div>
+<div class="modal" id="modal" hidden>
+  <div class="modal-head">
+    <h2 id="modalTitle">Form</h2>
+    <button class="icon-btn" id="modalClose" aria-label="Tutup">✕</button>
+  </div>
+  <div class="modal-body" id="modalBody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/assets/admin.js?v=8"></script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# ============================================================
+#  Buat LXC Debian 12 untuk Portal Hotspot QRIS di Proxmox VE
+#  Jalankan di HOST Proxmox sebagai root.
+#
+#  Cepat:
+#     bash create-lxc.sh
+#
+#  Sesuaikan bila perlu:
+#     CT_IP=192.168.88.10/24 CT_GW=192.168.88.1 \
+#     ADMIN_PASSWORD=SandiKuat123 bash create-lxc.sh
+#
+#  Variabel: CTID, CT_HOSTNAME, CORES, RAM, SWAP, DISK, BRIDGE,
+#            CT_IP, CT_GW, CT_DNS, STORAGE, TEMPLATE_STORAGE,
+#            REPO_URL, BRANCH, ADMIN_PASSWORD, PAYMENT_PROVIDER,
+#            MIKROTIK_MODE, HOTSPOT_LOGIN_URL, SKIP_PROVISION=1
+# ============================================================
+set -euo pipefail
+
+CTID="${CTID:-$(pvesh get /cluster/nextid)}"
+CT_HOSTNAME="${CT_HOSTNAME:-hotspot-qris}"
+CORES="${CORES:-1}"
+RAM="${RAM:-1024}"
+SWAP="${SWAP:-256}"
+DISK="${DISK:-8}"
+BRIDGE="${BRIDGE:-vmbr0}"
+CT_IP="${CT_IP:-192.168.88.10/24}"
+CT_GW="${CT_GW:-192.168.88.1}"
+CT_DNS="${CT_DNS:-1.1.1.1}"
+REPO_URL="${REPO_URL:-https://github.com/thiends-88/HOTSPOT.git}"
+BRANCH="${BRANCH:-main}"
+PAYMENT_PROVIDER="${PAYMENT_PROVIDER:-static_qris}"
+MIKROTIK_MODE="${MIKROTIK_MODE:-pool}"
+HOTSPOT_LOGIN_URL="${HOTSPOT_LOGIN_URL:-http://192.168.88.1/login}"
+SKIP_PROVISION="${SKIP_PROVISION:-0}"
+PORTAL_HOST="${CT_IP%%/*}"
+PUBLIC_URL="${PUBLIC_URL:-http://${PORTAL_HOST}:8080}"
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-14)}"
+ROOT_PASS="${ROOT_PASS:-$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-14)}"
+
+log()  { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
+warn() { printf '\033[1;33m  ! %s\033[0m\n' "$*"; }
+die()  { printf '\n\033[1;31m!! %s\033[0m\n' "$*" >&2; exit 1; }
+trap 'die "Gagal di baris $LINENO. Periksa pesan di atas."' ERR
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# ---------- pemeriksaan awal ----------
+[[ $EUID -eq 0 ]] || die "Jalankan sebagai root di host Proxmox."
+command -v pct >/dev/null   || die "Perintah 'pct' tidak ditemukan — ini bukan host Proxmox VE?"
+command -v pvesm >/dev/null || die "Perintah 'pvesm' tidak ditemukan."
+command -v openssl >/dev/null || die "openssl tidak tersedia."
+
+if pct status "$CTID" >/dev/null 2>&1; then
+  die "CTID $CTID sudah dipakai. Hapus/ganti: CTID=105 bash create-lxc.sh"
+fi
+[[ -x "$SCRIPT_DIR/provision.sh" || -f "$SCRIPT_DIR/provision.sh" ]] || die "provision.sh tidak ditemukan di $SCRIPT_DIR"
+
+log "LXC yang akan dibuat"
+cat <<EOF
+  CTID            : $CTID
+  Hostname        : $CT_HOSTNAME
+  Resource        : ${CORES} core / ${RAM} MB RAM / ${DISK} GB disk
+  Jaringan        : $BRIDGE, IP $CT_IP, gateway $CT_GW
+  Portal          : $PUBLIC_URL
+  Repo            : $REPO_URL ($BRANCH)
+EOF
+
+# ---------- storage & template ----------
+TEMPLATE_STORAGE="${TEMPLATE_STORAGE:-$(pvesm status --content vztmpl 2>/dev/null | awk 'NR>1 && $3=="active" {print $1; exit}')}"
+[[ -n "$TEMPLATE_STORAGE" ]] || die "Tidak ada storage aktif untuk template (vztmpl)."
+log "Storage template: $TEMPLATE_STORAGE"
+
+STORAGE="${STORAGE:-$(pvesm status --content rootdir 2>/dev/null | awk 'NR>1 && $3=="active" {print $1; exit}')}"
+[[ -n "$STORAGE" ]] || die "Tidak ada storage aktif untuk rootfs (rootdir/images)."
+log "Storage disk: $STORAGE"
+
+TPL_VOLID="$(pvesm list "$TEMPLATE_STORAGE" --content vztmpl 2>/dev/null | awk '/debian-12-standard/ {print $1}' | head -1 || true)"
+if [[ -z "$TPL_VOLID" ]]; then
+  log "Mengunduh template Debian 12"
+  pveam update >/dev/null 2>&1 || warn "pveam update gagal (lanjutkan bila template sudah ada)"
+  TPL_NAME="$(pveam available --section system 2>/dev/null | awk '/debian-12-standard/ {print $2}' | sort -V | tail -1)"
+  [[ -n "$TPL_NAME" ]] || die "Template debian-12-standard tidak tersedia. Unduh manual via: pveam available"
+  pveam download "$TEMPLATE_STORAGE" "$TPL_NAME" >/dev/null
+  TPL_VOLID="${TEMPLATE_STORAGE}:vztmpl/${TPL_NAME}"
+fi
+log "Template: $TPL_VOLID"
+
+# ---------- buat container ----------
+log "Membuat container $CTID"
+pct create "$CTID" "$TPL_VOLID" \
+  --hostname "$CT_HOSTNAME" \
+  --cores "$CORES" --memory "$RAM" --swap "$SWAP" \
+  --rootfs "${STORAGE}:${DISK}" \
+  --net0 "name=eth0,bridge=${BRIDGE},ip=${CT_IP},gw=${CT_GW}" \
+  --nameserver "$CT_DNS" \
+  --ostype debian --unprivileged 1 --features nesting=1 \
+  --onboot 1 --password "$ROOT_PASS" \
+  --description "Portal Hotspot QRIS (captive portal + voucher QRIS)" >/dev/null
+
+log "Menjalankan container"
+pct start "$CTID"
+for _ in $(seq 1 60); do
+  pct exec "$CTID" -- true >/dev/null 2>&1 && break
+  sleep 1
+done
+pct exec "$CTID" -- true >/dev/null 2>&1 || die "Container tidak merespons."
+
+if [[ "$SKIP_PROVISION" == "1" ]]; then
+  log "SKIP_PROVISION=1 — aplikasi tidak dipasang."
+else
+  log "Memasang aplikasi di dalam container (beberapa menit)"
+  pct push "$CTID" "$SCRIPT_DIR/provision.sh" /root/provision.sh --perms 755
+  pct exec "$CTID" -- env \
+    APP_DIR="/opt/hotspot-qris" \
+    REPO_URL="$REPO_URL" \
+    BRANCH="$BRANCH" \
+    PUBLIC_URL="$PUBLIC_URL" \
+    ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+    PAYMENT_PROVIDER="$PAYMENT_PROVIDER" \
+    MIKROTIK_MODE="$MIKROTIK_MODE" \
+    HOTSPOT_LOGIN_URL="$HOTSPOT_LOGIN_URL" \
+    bash /root/provision.sh
+fi
+
+# ---------- ringkasan ----------
+echo
+echo "============================================================"
+echo " LXC $CTID ($CT_HOSTNAME) siap"
+echo "------------------------------------------------------------"
+echo " Portal pelanggan : ${PUBLIC_URL%/}/"
+echo " Dashboard admin  : ${PUBLIC_URL%/}/admin"
+echo " Sandi admin      : $ADMIN_PASSWORD"
+echo " Sandi root LXC   : $ROOT_PASS"
+echo " IP container     : $CT_IP"
+echo "------------------------------------------------------------"
+echo " Perawatan:"
+echo "   pct enter $CTID"
+echo "   pct exec $CTID -- systemctl status hotspot-qris"
+echo "   pct exec $CTID -- journalctl -u hotspot-qris -n 50"
+echo "============================================================"
+echo
+echo "Langkah berikutnya:"
+echo "  1) Buka portal di browser: ${PUBLIC_URL%/}/admin  (sandi di atas)"
+echo "  2) Konfigurasi router: deploy/mikrotik/hap-lite-rb941.rsc"
+echo "  3) Bypass IP host Proxmox di router (lihat dokumen)"

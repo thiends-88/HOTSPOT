@@ -146,6 +146,20 @@ test('admin: login, ringkasan, dan persetujuan manual', async () => {
   assert.equal(login.status, 200);
   cookie = login.headers.get('set-cookie').split(';')[0];
 
+  // Token di body dipakai bila cookie diblokir browser (iframe/webview).
+  const loginBody = await login.json();
+  assert.ok(loginBody.token, 'login harus mengembalikan token');
+  const bearer = await fetch(`${BASE}/api/admin/session`, {
+    headers: { Authorization: `Bearer ${loginBody.token}` },
+  });
+  const bearerData = await bearer.json();
+  assert.equal(bearerData.authenticated, true, 'token Bearer harus diakui');
+
+  const bearerOverview = await fetch(`${BASE}/api/admin/overview`, {
+    headers: { Authorization: `Bearer ${loginBody.token}` },
+  });
+  assert.equal(bearerOverview.status, 200);
+
   const overview = await api('/api/admin/overview');
   assert.equal(overview.status, 200);
   const data = await overview.json();

@@ -53,8 +53,16 @@ function parseCookies(req) {
   return out;
 }
 
+/** Token sesi bisa datang dari cookie (utama) atau header Authorization (cadangan).
+ *  Header berguna untuk webview captive portal / iframe yang memblokir cookie. */
+function tokenFromRequest(req) {
+  const auth = req.get('authorization') || '';
+  if (/^bearer /i.test(auth)) return auth.slice(7).trim();
+  return parseCookies(req)[SESSION_COOKIE] || null;
+}
+
 function isAuthed(req) {
-  return verifyToken(parseCookies(req)[SESSION_COOKIE]);
+  return verifyToken(tokenFromRequest(req));
 }
 
 function requireAuth(req, res, next) {
@@ -79,7 +87,8 @@ router.post('/login', rateLimit({ windowMs: 10 * 60_000, max: 10 }), (req, res) 
     logEvent('admin.login_fail', { message: `Percobaan login gagal dari ${req.ip}` });
     return res.status(401).json({ error: 'Kata sandi salah' });
   }
-  res.cookie(SESSION_COOKIE, issueToken(), {
+  const token = issueToken();
+  res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     maxAge: SESSION_TTL_MS,
@@ -87,11 +96,12 @@ router.post('/login', rateLimit({ windowMs: 10 * 60_000, max: 10 }), (req, res) 
     secure: config.isProduction && Boolean(config.publicUrl.startsWith('https://')),
   });
   logEvent('admin.login', { message: `Login admin dari ${req.ip}` });
-  res.json({ ok: true });
+  // Token juga dikirim di body: dipakai bila cookie diblokir (iframe/webview).
+  res.json({ ok: true, token, expires_in_ms: SESSION_TTL_MS });
 });
 
 router.post('/logout', (req, res) => {
-  res.clearCookie(SESSION_COOKIE);
+  res.clearCookie(SESSION_COOKIE, { path: '/' });
   res.json({ ok: true });
 });
 
@@ -99,6 +109,8 @@ router.get('/session', (req, res) => {
   res.json({
     authenticated: isAuthed(req),
     site_name: getSettings().site_name,
+    // Hanya penanda: sandi bawaan belum diganti (nilainya tidak dikirim).
+    default_password: config.adminPassword === 'admin123',
     warnings: isAuthed(req) ? configWarnings() : [],
   });
 });

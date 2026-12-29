@@ -30,18 +30,30 @@
     toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
   }
 
+  const TOKEN_KEY = 'hs_admin_token';
+  const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
+  const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } };
+
   async function api(path, options = {}) {
+    const token = getToken();
     const res = await fetch(path, {
-      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers || {}),
+      },
       credentials: 'same-origin',
       ...options,
     });
     let data = {};
     try { data = await res.json(); } catch { /* ignore */ }
-    if (res.status === 401 && state.authed) {
-      state.authed = false;
-      showLogin();
-      throw new Error('Sesi berakhir, sila login ulang');
+    if (res.status === 401) {
+      setToken(null);
+      if (state.authed) {
+        state.authed = false;
+        showLogin();
+      }
+      throw new Error(data.error || 'Sesi berakhir, sila login ulang');
     }
     if (!res.ok) throw new Error(data.error || `Gagal (${res.status})`);
     return data;
@@ -72,6 +84,10 @@
   async function checkSession() {
     try {
       const s = await api('/api/admin/session');
+      if (s.default_password) {
+        const hint = document.querySelector('.login-hint');
+        if (hint) hint.innerHTML = 'Sandi masih bawaan: <code>admin123</code>. Ganti lewat <code>ADMIN_PASSWORD</code> di file <code>.env</code>.';
+      }
       if (s.authenticated) {
         state.authed = true;
         $('#sideSite').textContent = s.site_name + ' · admin';
@@ -94,14 +110,22 @@
     btn.disabled = true;
     btn.textContent = 'Memeriksa…';
     try {
-      await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('#loginPassword').value }) });
+      const res = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('#loginPassword').value }) });
+      if (res.token) setToken(res.token);
       state.authed = true;
       showApp();
-      loadView('overview');
       $('#loginPassword').value = '';
+      await loadView('overview');
+      // Pastikan sesi benar-benar aktif (mis. cookie diblokir browser).
+      const check = await api('/api/admin/session');
+      if (!check.authenticated) throw new Error('Login berhasil tetapi sesi tidak tersimpan. Aktifkan cookie/penyimpanan situs ini.');
     } catch (ex) {
-      err.textContent = ex.message;
+      state.authed = false;
+      err.textContent = ex.message === 'Failed to fetch'
+        ? 'Tidak dapat menghubungi server. Periksa koneksi lalu coba lagi.'
+        : ex.message;
       err.hidden = false;
+      showLogin();
     } finally {
       btn.disabled = false;
       btn.textContent = 'Masuk';
@@ -110,6 +134,7 @@
 
   $('#logoutBtn').addEventListener('click', async () => {
     try { await api('/api/admin/logout', { method: 'POST' }); } catch { /* ignore */ }
+    setToken(null);
     state.authed = false;
     showLogin();
   });

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -12,6 +13,20 @@ import admin from './routes/admin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '../public');
+
+/** Stempel versi aset — terlihat di halaman login untuk memastikan JS terbaru. */
+const APP_BUILD = (() => {
+  try {
+    const hash = crypto.createHash('sha1');
+    for (const f of ['assets/admin.js', 'assets/app.js', 'assets/admin.css', 'assets/style.css']) {
+      const st = fs.statSync(path.join(publicDir, f));
+      hash.update(`${f}:${st.size}:${st.mtimeMs}`);
+    }
+    return hash.digest('hex').slice(0, 8);
+  } catch {
+    return 'dev';
+  }
+})();
 
 const app = express();
 app.set('trust proxy', true);
@@ -32,13 +47,57 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/healthz', (req, res) => res.json({ ok: true, at: new Date().toISOString() }));
+app.get('/healthz', (req, res) => res.json({ ok: true, at: new Date().toISOString(), build: APP_BUILD }));
+
+// Diagnostik ringan: memastikan query/header/cookie benar-benar sampai ke server.
+// Tidak memuat nilai sensitif — hanya nama kunci dan penanda.
+app.get('/api/diag', (req, res) => {
+  const headerNames = Object.keys(req.headers || {})
+    .filter((k) => !/^(cookie|authorization|x-admin-token|set-cookie)$/i.test(k))
+    .sort();
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    build: APP_BUILD,
+    query_keys: Object.keys(req.query || {}),
+    cookie: Boolean(req.headers.cookie),
+    custom_header: Boolean(req.get('x-admin-token')),
+    bearer: Boolean(req.get('authorization')),
+    probe_header: req.get('x-probe') || null,
+    header_names: headerNames,
+    time: new Date().toISOString(),
+  });
+});
+
+// Token admin bisa dibawa lewat segmen URL: /api/admin/t/<token>/overview
+// Jalur ini tetap sampai walau proxy membuang header dan query string.
+app.use((req, res, next) => {
+  const [pathname, query] = req.url.split('?');
+  const m = /^\/api\/admin\/t\/([A-Za-z0-9._-]+)(\/.*)?$/.exec(pathname);
+  if (m) {
+    req.adminPathToken = decodeURIComponent(m[1]);
+    req.url = '/api/admin' + (m[2] || '') + (query ? '?' + query : '');
+  }
+  next();
+});
 
 app.use('/api', portal);
 app.use('/api/webhook', webhook);
 app.use('/api/admin', admin);
 
-app.use(express.static(publicDir, { maxAge: '5m', extensions: ['html'] }));
+app.use(express.static(publicDir, {
+  extensions: ['html'],
+  etag: true,
+  lastModified: true,
+  setHeaders(res, filePath) {
+    // HTML tidak boleh di-cache supaya versi baru langsung terpakai.
+    // Aset (js/css) wajib revalidasi (ETag) sehingga selalu mutakhir tapi tetap ringan.
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-store, must-revalidate');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  },
+}));
 
 // Captive portal: semua path non-API diarahkan ke halaman portal.
 // Ini penting karena MikroTik/OS bisa membuka URL acak (mis. /login?mac=..).

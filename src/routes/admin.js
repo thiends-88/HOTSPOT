@@ -60,6 +60,9 @@ function parseCookies(req) {
  *   4. cookie  hs_admin        (jalur normal di browser biasa)
  */
 function tokenFromRequest(req) {
+  // 0. Segmen URL /api/admin/t/<token>/… — paling tahan terhadap proxy.
+  if (req.adminPathToken) return req.adminPathToken;
+
   const custom = (req.get('x-admin-token') || '').trim();
   if (custom) return custom;
 
@@ -164,9 +167,11 @@ router.get('/session', (req, res) => {
     const custom = req.get('x-admin-token') || '';
     const bearer = (req.get('authorization') || '').replace(/^bearer\s+/i, '');
     const query = req.query?.token ? String(req.query.token) : '';
+    const pathToken = req.adminPathToken ? String(req.adminPathToken) : '';
     logEvent('admin.session_probe', {
       message:
-        `cookie=${cookie.length} custom=${custom.length} bearer=${bearer.length} query=${query.length}`,
+        `cookie=${cookie.length} custom=${custom.length} bearer=${bearer.length} ` +
+        `query=${query.length} path=${pathToken.length} url=${req.originalUrl.slice(0, 120)}`,
     });
   }
   res.json({

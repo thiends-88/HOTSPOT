@@ -201,3 +201,6 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .content { padding: 18px 16px 40px; }
   .field-row, .field-row.three { grid-template-columns: 1fr; }
 }
+
+.login-version { display: block; margin-top: 6px; font-size: 10.5px; color: #97a1b8; letter-spacing: .02em; }
+.login-version a { color: #0e9c79; text-decoration: none; }

@@ -34,8 +34,8 @@
   // Token disimpan di memori lebih dulu: tetap bekerja walau browser memblokir
   // cookie maupun localStorage (iframe/webview captive portal, mode privat).
   let memoryToken = null;
-  // true = proxy menolak header, gunakan token di query string.
-  let forceQueryToken = false;
+  // Jalur token yang terbukti diterima server (header/query/path).
+  let carrier = null;
   const getToken = () => {
     if (memoryToken) return memoryToken;
     try {
@@ -56,32 +56,42 @@
     return fromHeader || null;
   }
 
+  // Cara membawa token. Dicoba berurutan karena sebagian proxy/webview membuang
+  // header, sebagian lagi membuang query string.
+  //   header : X-Admin-Token (jalur normal)
+  //   query  : ?token=…
+  //   path   : /api/admin/t/<token>/…  (hanya URL, paling tahan semua proxy)
+  function withCarrier(url, carrier, token) {
+    if (!token || carrier === 'header') return url;
+    const [base, qs] = url.split('?');
+    if (carrier === 'query') {
+      return `${base}${qs ? '&' : '?'}token=${encodeURIComponent(token)}${qs ? '' : ''}`;
+    }
+    if (carrier === 'path' && base.startsWith('/api/admin/')) {
+      return `/api/admin/t/${encodeURIComponent(token)}${base.slice('/api/admin'.length)}${qs ? '?' + qs : ''}`;
+    }
+    return url;
+  }
+
   async function api(path, options = {}) {
     const token = getToken();
-    const doFetch = (url) => fetch(url, {
-      headers: {
+    const chain = token
+      ? [...new Set([carrier, 'header', 'query', 'path'])]
+      : ['header'];
+
+    let res = null;
+    let used = null;
+    for (const c of chain) {
+      const headers = {
         'Content-Type': 'application/json',
-        ...(token ? { 'X-Admin-Token': token, Authorization: `Bearer ${token}` } : {}),
+        ...(token && c === 'header' ? { 'X-Admin-Token': token, Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
-      },
-      credentials: 'same-origin',
-      ...options,
-    });
-
-    // Bila header pernah ditolak proxy, langsung pakai query string seterusnya.
-    const withQuery = (url) => {
-      if (!token || !forceQueryToken || /[?&]token=/.test(url)) return url;
-      return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
-    };
-
-    let res = await doFetch(withQuery(path));
-    // Sebagian proxy membuang header Authorization/X-Admin-Token. Bila ditolak,
-    // coba sekali lagi dengan token di query string (tahan semua proxy).
-    if (res.status === 401 && token && !/[?&]token=/.test(path)) {
-      const sep = path.includes('?') ? '&' : '?';
-      res = await doFetch(`${path}${sep}token=${encodeURIComponent(token)}`);
-      if (res.ok) forceQueryToken = true;
+      };
+      res = await fetch(withCarrier(path, c, token), { headers, credentials: 'same-origin', ...options });
+      used = c;
+      if (!(res.status === 401 && token)) break;
     }
+    if (token && res.status !== 401 && used) carrier = used;
     let data = {};
     try { data = await res.json(); } catch { /* ignore */ }
     if (res.status === 401) {
@@ -106,6 +116,31 @@
   function closeModal() {
     $('#modal').hidden = true;
     $('#modalScrim').hidden = true;
+  }
+
+  // ---------- diagnostik ----------
+  async function fetchDiag() {
+    try {
+      const r = await fetch('/api/diag?boot=1', { headers: { 'X-Probe': 'admin-ui' }, cache: 'no-store' });
+      return await r.json();
+    } catch {
+      return null;
+    }
+  }
+
+  function describe(diag) {
+    if (!diag) return 'server tidak terjangkau';
+    return `build ${diag.build} · query ${diag.query_keys?.length ? 'sampai' : 'hilang'} · ` +
+      `header ${diag.probe_header ? 'sampai' : 'hilang'} · cookie ${diag.cookie ? 'ada' : 'diblokir'}`;
+  }
+
+  async function showBuild() {
+    const node = $('#buildInfo');
+    if (!node) return;
+    const diag = await fetchDiag();
+    node.textContent = diag
+      ? `build ${diag.build} · server OK · ${new Date(diag.time).toLocaleTimeString('id-ID')}`
+      : 'server tidak terjangkau';
   }
 
   // ---------- login ----------
@@ -164,6 +199,9 @@
         : ex.message;
       err.hidden = false;
       showLogin();
+      const diag = await fetchDiag();
+      err.textContent += ` — diagnostik: ${describe(diag)}`;
+      if (diag) $('#buildInfo').textContent = `build ${diag.build} · ${new Date(diag.time).toLocaleTimeString('id-ID')}`;
     } finally {
       btn.disabled = false;
       btn.textContent = 'Masuk';
@@ -676,5 +714,11 @@
     $('#refreshLog').addEventListener('click', () => loadView('events'));
   }
 
+  $('#reloadLink')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    location.replace(location.pathname + '?v=' + Date.now());
+  });
+
+  showBuild();
   checkSession();
 })();

@@ -15,7 +15,6 @@ import {
 } from '../services/vouchers.js';
 import { markPaid, cancelOrder, orderStats, getOrder, loginUrl } from '../services/orders.js';
 import { mikrotik } from '../services/mikrotik.js';
-import { rateLimit } from '../lib/ratelimit.js';
 
 const router = express.Router();
 
@@ -81,12 +80,44 @@ function badRequest(res, message) {
 }
 
 // ---------------- auth ----------------
-router.post('/login', rateLimit({ windowMs: 10 * 60_000, max: 10 }), (req, res) => {
+// Pembatasan hanya menghitung percobaan GAGAL, supaya admin yang login berkali-kali
+// (mis. setelah refresh) tidak ikut terkunci.
+const loginFails = new Map();
+const LOGIN_MAX_FAILS = 10;
+const LOGIN_WINDOW_MS = 10 * 60_000;
+
+function loginBlocked(ip) {
+  const rec = loginFails.get(ip);
+  if (!rec) return false;
+  if (Date.now() > rec.reset) { loginFails.delete(ip); return false; }
+  return rec.count >= LOGIN_MAX_FAILS;
+}
+
+function noteLoginFail(ip) {
+  const now = Date.now();
+  const rec = loginFails.get(ip);
+  if (!rec || now > rec.reset) loginFails.set(ip, { count: 1, reset: now + LOGIN_WINDOW_MS });
+  else rec.count += 1;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, rec] of loginFails) if (now > rec.reset) loginFails.delete(ip);
+}, 5 * 60_000).unref();
+
+router.post('/login', (req, res) => {
+  const ip = req.ip;
+  if (loginBlocked(ip)) {
+    return res.status(429).json({ error: 'Terlalu banyak percobaan gagal. Tunggu 10 menit lalu coba lagi.' });
+  }
+
   const { password } = req.body || {};
   if (!passwordMatches(password)) {
-    logEvent('admin.login_fail', { message: `Percobaan login gagal dari ${req.ip}` });
+    noteLoginFail(ip);
+    logEvent('admin.login_fail', { message: `Percobaan login gagal dari ${ip}` });
     return res.status(401).json({ error: 'Kata sandi salah' });
   }
+  loginFails.delete(ip);
   const token = issueToken();
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,

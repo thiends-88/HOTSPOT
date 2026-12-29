@@ -31,8 +31,21 @@
   }
 
   const TOKEN_KEY = 'hs_admin_token';
-  const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
-  const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } };
+  // Token disimpan di memori lebih dulu: tetap bekerja walau browser memblokir
+  // cookie maupun localStorage (iframe/webview captive portal, mode privat).
+  let memoryToken = null;
+  const getToken = () => {
+    if (memoryToken) return memoryToken;
+    try {
+      const saved = localStorage.getItem(TOKEN_KEY);
+      if (saved) { memoryToken = saved; return saved; }
+    } catch { /* storage diblokir */ }
+    return null;
+  };
+  const setToken = (t) => {
+    memoryToken = t || null;
+    try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* storage diblokir */ }
+  };
 
   async function api(path, options = {}) {
     const token = getToken();

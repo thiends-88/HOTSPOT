@@ -59,6 +59,12 @@ pct set <CTID> --net0 name=eth0,bridge=vmbr0,ip=172.23.0.133/28,gw=172.23.0.129
 pct reboot <CTID>
 ```
 
+Ingin container **Ubuntu 24.04** alih-alih Debian? Bila membuat lewat `create-lxc.sh`,
+tambahkan `CT_TEMPLATE=ubuntu-24.04` — skrip mengatur `--ostype ubuntu` dan
+`keyctl=1` (wajib agar `systemd` jalan di LXC unprivileged); `provision.sh` juga
+memperbaiki DNS container bila `systemd-resolved` gagal, dan tetap memasang
+Node 22 dari NodeSource (repo Ubuntu hanya punya v18).
+
 Bila membuat baru, langsung pakai IP kantor:
 
 ```bash
@@ -117,7 +123,7 @@ Bila ping bisa tetapi HTTP gagal:
 - Firewall Proxmox: `pve-firewall status` — bila `enabled`, izinkan port 8080
   ke container (`/etc/pve/firewall/<CTID>.fw`).
 - Firewall di dalam container: `nft list ruleset` / `iptables -L` (biasanya kosong
-  pada Debian baru).
+  pada Debian/Ubuntu baru).
 - Pastikan aplikasi mendengarkan di semua antarmuka: `ss -lntp | grep 8080`
   → `0.0.0.0:8080` (aplikasi ini memang bind ke `0.0.0.0`).
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================
-#  Buat LXC Debian 12 untuk Portal Hotspot QRIS di Proxmox VE
-#  Jalankan di HOST Proxmox sebagai root.
+#  Buat LXC (Debian 12 atau Ubuntu 24.04) untuk Portal Hotspot QRIS
+#  di Proxmox VE. Jalankan di HOST Proxmox sebagai root.
 #
 #  Cepat:
 #     bash create-lxc.sh
@@ -10,10 +10,15 @@
 #     CT_IP=192.168.88.10/24 CT_GW=192.168.88.1 \
 #     ADMIN_PASSWORD=SandiKuat123 bash create-lxc.sh
 #
+#  Pilih sistem operasi container:
+#     CT_TEMPLATE=ubuntu-24.04 bash create-lxc.sh   # Ubuntu 24.04 LTS
+#     CT_TEMPLATE=debian-12   bash create-lxc.sh    # bawaan
+#
 #  Variabel: CTID, CT_HOSTNAME, CORES, RAM, SWAP, DISK, BRIDGE,
-#            CT_IP, CT_GW, CT_DNS, STORAGE, TEMPLATE_STORAGE,
-#            REPO_URL, BRANCH, ADMIN_PASSWORD, PAYMENT_PROVIDER,
-#            MIKROTIK_MODE, HOTSPOT_LOGIN_URL, SKIP_PROVISION=1
+#            CT_TEMPLATE, CT_FEATURES, CT_IP, CT_GW, CT_DNS,
+#            STORAGE, TEMPLATE_STORAGE, REPO_URL, BRANCH,
+#            ADMIN_PASSWORD, PAYMENT_PROVIDER, MIKROTIK_MODE,
+#            HOTSPOT_LOGIN_URL, SKIP_PROVISION=1
 # ============================================================
 set -euo pipefail
 
@@ -27,6 +32,8 @@ BRIDGE="${BRIDGE:-vmbr0}"
 CT_IP="${CT_IP:-192.168.88.10/24}"
 CT_GW="${CT_GW:-192.168.88.1}"
 CT_DNS="${CT_DNS:-1.1.1.1}"
+CT_TEMPLATE="${CT_TEMPLATE:-debian-12}"
+CT_FEATURES="${CT_FEATURES:-}"
 REPO_URL="${REPO_URL:-https://github.com/thiends-88/HOTSPOT.git}"
 BRANCH="${BRANCH:-main}"
 PAYMENT_PROVIDER="${PAYMENT_PROVIDER:-static_qris}"
@@ -60,6 +67,7 @@ log "LXC yang akan dibuat"
 cat <<EOF
   CTID            : $CTID
   Hostname        : $CT_HOSTNAME
+  Sistem operasi  : $CT_TEMPLATE
   Resource        : ${CORES} core / ${RAM} MB RAM / ${DISK} GB disk
   Jaringan        : $BRIDGE, IP $CT_IP, gateway $CT_GW
   Portal          : $PUBLIC_URL
@@ -99,12 +107,51 @@ fi
 [[ -n "${STORAGE:-}" ]] || die "Tidak ada storage untuk rootfs. Set mis: STORAGE=local-lvm"
 log "Storage disk: $STORAGE"
 
-TPL_VOLID="$(pvesm list "$TEMPLATE_STORAGE" 2>/dev/null | awk '/debian-12-standard/ {print $1}' | head -1 || true)"
+# ---------- pilih template & ostype ----------
+# CT_TEMPLATE menerima alias singkat (debian-12, ubuntu-24.04, ...) atau pola
+# nama template pveam apa pun (mis. ubuntu-24.04-standard).
+case "$CT_TEMPLATE" in
+  debian-12|debian12)     TPL_KEY="debian-12-standard";    CT_OSTYPE="debian" ;;
+  debian-13|debian13)     TPL_KEY="debian-13-standard";    CT_OSTYPE="debian" ;;
+  ubuntu-22.04|ubuntu22)  TPL_KEY="ubuntu-22.04-standard"; CT_OSTYPE="ubuntu" ;;
+  ubuntu-24.04|ubuntu24)  TPL_KEY="ubuntu-24.04-standard"; CT_OSTYPE="ubuntu" ;;
+  *)
+    TPL_KEY="$CT_TEMPLATE"
+    case "$CT_TEMPLATE" in
+      *ubuntu*)                   CT_OSTYPE="ubuntu" ;;
+      *debian*)                   CT_OSTYPE="debian" ;;
+      *alpine*)                   CT_OSTYPE="alpine" ;;
+      *centos*|*rocky*|*alma*)    CT_OSTYPE="centos" ;;
+      *fedora*)                   CT_OSTYPE="fedora" ;;
+      *opensuse*)                 CT_OSTYPE="opensuse" ;;
+      *archlinux*)                CT_OSTYPE="archlinux" ;;
+      *)                          CT_OSTYPE="unmanaged" ;;
+    esac
+    ;;
+esac
+log "Sistem operasi container: $CT_OSTYPE ($TPL_KEY)"
+
+# systemd di Ubuntu (dan distro modern lain) butuh keyctl pada container
+# unprivileged. Bisa ditimpa lewat CT_FEATURES.
+if [[ -z "$CT_FEATURES" ]]; then
+  case "$CT_OSTYPE" in
+    ubuntu|fedora|centos|opensuse|archlinux) CT_FEATURES="nesting=1,keyctl=1" ;;
+    *)                                       CT_FEATURES="nesting=1" ;;
+  esac
+fi
+log "Fitur container: $CT_FEATURES"
+
+TPL_VOLID="$(pvesm list "$TEMPLATE_STORAGE" 2>/dev/null | awk -v pat="$TPL_KEY" 'NR>1 && $1 ~ pat {print $1}' | sort -V | tail -1 || true)"
 if [[ -z "$TPL_VOLID" ]]; then
-  log "Mengunduh template Debian 12"
+  log "Mengunduh template $TPL_KEY"
   pveam update >/dev/null 2>&1 || warn "pveam update gagal (lanjutkan bila template sudah ada)"
-  TPL_NAME="$(pveam available --section system 2>/dev/null | awk '/debian-12-standard/ {print $2}' | sort -V | tail -1)"
-  [[ -n "$TPL_NAME" ]] || die "Template debian-12-standard tidak tersedia. Unduh manual via: pveam available"
+  TPL_NAME="$(pveam available --section system 2>/dev/null | awk -v pat="$TPL_KEY" '$2 ~ pat {print $2}' | sort -V | tail -1)"
+  if [[ -z "$TPL_NAME" ]]; then
+    echo >&2
+    echo "Template '$TPL_KEY' tidak tersedia di daftar pveam. Pilihan yang ada:" >&2
+    pveam available --section system 2>/dev/null | awk '{print "  - " $2}' >&2 || true
+    die "Unduh manual: pveam download $TEMPLATE_STORAGE <nama-template>"
+  fi
   pveam download "$TEMPLATE_STORAGE" "$TPL_NAME" >/dev/null
   TPL_VOLID="${TEMPLATE_STORAGE}:vztmpl/${TPL_NAME}"
 fi
@@ -118,7 +165,7 @@ pct create "$CTID" "$TPL_VOLID" \
   --rootfs "${STORAGE}:${DISK}" \
   --net0 "name=eth0,bridge=${BRIDGE},ip=${CT_IP},gw=${CT_GW}" \
   --nameserver "$CT_DNS" \
-  --ostype debian --unprivileged 1 --features nesting=1 \
+  --ostype "$CT_OSTYPE" --unprivileged 1 --features "$CT_FEATURES" \
   --onboot 1 --password "$ROOT_PASS" \
   --description "Portal Hotspot QRIS (captive portal + voucher QRIS)" >/dev/null
 
@@ -166,5 +213,5 @@ echo "============================================================"
 echo
 echo "Langkah berikutnya:"
 echo "  1) Buka portal di browser: ${PUBLIC_URL%/}/admin  (sandi di atas)"
-echo "  2) Konfigurasi router: deploy/mikrotik/hap-lite-rb941.rsc"
+echo "  2) Konfigurasi router: deploy/mikrotik/hap-lite-rb941-kantor.rsc atau hap-lite-rb941.rsc"
 echo "  3) Bypass IP host Proxmox di router (lihat dokumen)"

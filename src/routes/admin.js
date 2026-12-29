@@ -368,7 +368,7 @@ router.get('/orders', requireAuth, (req, res) => {
 
   const rows = q.all(
     `SELECT id, package_id, package_name, amount, unique_code, total, status, provider,
-            provider_ref, voucher_code, client_ip, phone, created_at, paid_at, expires_at
+            provider_ref, voucher_code, client_ip, client_mac, phone, created_at, paid_at, expires_at
      FROM orders ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
      ORDER BY created_at DESC LIMIT ?`,
     ...params,

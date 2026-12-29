@@ -218,6 +218,42 @@ test('admin: pengaturan tersimpan dan tampil di portal', async () => {
   assert.equal(cfg.hotspot_login_url, 'http://10.10.10.1/login');
 });
 
+test('batas pembuatan pesanan dihitung per perangkat (MAC), bukan per IP', async () => {
+  // Paket khusus dengan stok cukup untuk pengujian.
+  const pkgRes = await api('/api/admin/packages', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Uji Batas', price: 1000, duration_minutes: 60, active: true }),
+  });
+  assert.equal(pkgRes.status, 201);
+  const { id: packageId } = await pkgRes.json();
+  await api('/api/admin/vouchers/generate', {
+    method: 'POST',
+    body: JSON.stringify({ package_id: packageId, count: 40 }),
+  });
+
+  // 18 perangkat berbeda dari IP yang sama -> tidak boleh saling memblokir.
+  const distinct = [];
+  for (let i = 0; i < 18; i++) {
+    const r = await api('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({ package_id: packageId, mac: `AA:BB:CC:DD:EE:${String(i).padStart(2, '0')}` }),
+    });
+    distinct.push(r.status);
+  }
+  assert.equal(distinct.filter((s) => s === 429).length, 0, 'MAC berbeda tidak boleh terkena limit bersama');
+
+  // Satu perangkat terus-menerus -> harus kena batas.
+  const same = [];
+  for (let i = 0; i < 18; i++) {
+    const r = await api('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({ package_id: packageId, mac: '11:22:33:44:55:66' }),
+    });
+    same.push(r.status);
+  }
+  assert.ok(same.includes(429), 'satu perangkat harus dibatasi');
+});
+
 test('endpoint admin menolak tanpa sesi', async () => {
   const saved = cookie;
   cookie = '';

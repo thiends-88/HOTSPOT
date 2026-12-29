@@ -356,7 +356,7 @@
       </tr></thead>
       <tbody>${orders.map((o) => `
         <tr>
-          <td class="mono">${esc(o.id)}</td>
+          <td class="mono">${esc(o.id)}${o.client_mac ? `<br><small class="muted">${esc(o.client_mac)}</small>` : ''}</td>
           <td>${esc(o.package_name)}</td>
           <td class="num">${rupiah(o.total)}</td>
           <td>${statusBadge(o.status)}</td>

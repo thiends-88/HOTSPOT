@@ -1,0 +1,25 @@
+[Unit]
+Description=Hotspot QRIS — captive portal & voucher otomatis
+Documentation=file:///opt/hotspot-qris/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hotspot
+Group=hotspot
+WorkingDirectory=/opt/hotspot-qris
+EnvironmentFile=/opt/hotspot-qris/.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /opt/hotspot-qris/src/server.js
+Restart=always
+RestartSec=3
+# Pengerasan dasar
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/hotspot-qris/data
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

@@ -4,12 +4,17 @@ Dua file di folder ini mempercepat pemasangan:
 
 | File | Fungsi |
 |---|---|
-| `setup-hotspot.rsc` | Skrip konfigurasi awal: bridge, IP, DHCP, NAT, hotspot, walled garden, profil paket. Tempel di **Winbox → New Terminal**. |
-| `login.html` | Halaman login router yang langsung mengalihkan pelanggan ke portal pembelian voucher. Timpa `login.html` di folder `hotspot` pada router. |
+| `hap-lite-rb941.rsc` | **Khusus hAP lite RB941-2nD**: 4 port + WiFi terbuka, DHCP client di `ether1`, bypass server portal & host Proxmox. |
+| `setup-hotspot.rsc` | Versi umum: bridge, IP, DHCP, NAT, hotspot, walled garden, profil paket. |
+| `login.html` | Halaman login router yang mengalihkan pelanggan ke portal pembelian voucher. Timpa `login.html` di folder `hotspot`. |
+
+Untuk perangkat RB941 + server Proxmox, ikuti panduan khusus:
+[`docs/PASANG_RB941_PROXMOX.md`](../../docs/PASANG_RB941_PROXMOX.md).
 
 ## Urutan pemakaian
 
-1. **Sesuaikan** bagian atas `setup-hotspot.rsc` (nama interface, IP server portal).
+1. **Sesuaikan** bagian atas skrip yang dipakai (`hap-lite-rb941.rsc` untuk RB941,
+   atau `setup-hotspot.rsc` untuk tipe lain): nama interface, SSID, IP server portal.
 2. Tempel seluruh isi skrip di Terminal RouterOS. Tunggu sampai muncul `SELESAI`.
    - Router dengan WiFi: tambahkan interface WiFi ke bridge:
      `/interface bridge port add bridge=bridge-hotspot interface=wifi1`

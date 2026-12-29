@@ -210,6 +210,7 @@ dan `NODE_ENV=production` agar cookie admin memakai atribut `Secure`.
 
 ## Dokumentasi lain
 
+- **[docs/PASANG_RB941_PROXMOX.md](docs/PASANG_RB941_PROXMOX.md)** — panduan khusus MikroTik hAP lite RB941 + server portal di Proxmox (LXC/VM).
 - **[docs/MULAI_DARI_NOL.md](docs/MULAI_DARI_NOL.md)** — panduan pemula: dari perangkat kosong sampai pelanggan bisa membeli voucher (termasuk rekomendasi QRIS statis vs Midtrans).
 - **[deploy/mikrotik/](deploy/mikrotik/)** — `setup-hotspot.rsc` (konfigurasi router sekali tempel) dan `login.html` (pengalih ke portal).
 - **[docs/MIKROTIK.md](docs/MIKROTIK.md)** — topologi, perintah RouterOS, walled garden, redirect login, mode pool vs API, troubleshooting.

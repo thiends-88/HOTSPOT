@@ -40,26 +40,17 @@
   /ip dhcp-server network add address=$lanNet gateway=$lanIp dns-server=($lanIp . ",1.1.1.1")
 } on-error={ :put "  network DHCP sudah ada" }
 
-:put "== 3/6 DNS & NAT internet =="
+:put "== 3/6 DHCP client, DNS & NAT internet =="
+:do { /ip dhcp-client add interface=$wanIf disabled=no comment="IP dari modem/ISP" } on-error={ :put "  DHCP client sudah ada" }
 /ip dns set allow-remote-requests=yes servers=1.1.1.1,8.8.8.8
 :do {
   /ip firewall nat add chain=srcnat out-interface=$wanIf action=masquerade comment="NAT internet"
 } on-error={ :put "  NAT sudah ada" }
 
 # ------------------------------------------------------------
-# 3. SERVER PORTAL: bebas login + boleh diakses sebelum login
+# 3. HOTSPOT
 # ------------------------------------------------------------
-:put "== 4/6 Pengecualian server portal =="
-# Server portal TIDAK boleh terkurung hotspot, karena ia perlu internet
-# untuk menerima notifikasi pembayaran dan menyajikan QR.
-:do {
-  /ip hotspot ip-binding add address=$portalIp type=bypassed comment="server portal voucher"
-} on-error={ :put "  ip-binding sudah ada" }
-
-# ------------------------------------------------------------
-# 4. HOTSPOT
-# ------------------------------------------------------------
-:put "== 5/6 Server hotspot =="
+:put "== 4/6 Server hotspot =="
 :do {
   /ip hotspot profile add name=hsprof1 hotspot-address=$lanIp dns-name=$dnsName \
       html-directory=hotspot login-by=cookie,http-chap,http-pap http-cookie-lifetime=1d
@@ -69,6 +60,12 @@
   /ip hotspot add name=hotspot1 interface=bridge-hotspot address-pool=hs-pool \
       profile=hsprof1 disabled=no
 } on-error={ :put "  server hotspot sudah ada" }
+
+# Server portal TIDAK boleh terkurung hotspot: ia perlu internet untuk menerima
+# notifikasi pembayaran dan menyajikan QR.
+:do {
+  /ip hotspot ip-binding add address=$portalIp type=bypassed comment="server portal voucher"
+} on-error={ :put "  ip-binding portal sudah ada" }
 
 # Halaman portal harus bisa dibuka SEBELUM pelanggan login (walled garden).
 :do {
@@ -96,7 +93,11 @@
 # 6. PENGAMANAN DASAR (opsional, sesuaikan)
 # ------------------------------------------------------------
 # Blokir akses pengaturan router dari internet (buka komentar bila yakin):
-# /ip firewall filter add chain=input in-interface=$wanIf action=drop comment="blok dari internet"
+# /ip firewall filter
+# add chain=input action=accept connection-state=established,related
+# add chain=input action=accept protocol=udp dst-port=67-68
+# add chain=input action=accept in-interface=bridge-hotspot
+# add chain=input action=drop in-interface=$wanIf comment="blok dari internet"
 
 :put ""
 :put "SELESAI. Langkah berikutnya:"

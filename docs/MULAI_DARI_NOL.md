@@ -104,6 +104,10 @@ Tanpa IP tetap, alamat portal akan berubah dan pelanggan tidak bisa membukanya.
 
 ## 2. Konfigurasi MikroTik
 
+> **Pengguna hAP lite RB941 + Proxmox:** ada panduan yang sudah disesuaikan
+> perangkat Anda di **[PASANG_RB941_PROXMOX.md](PASANG_RB941_PROXMOX.md)** —
+> termasuk skrip `deploy/mikrotik/hap-lite-rb941.rsc` dan IP plan lengkap.
+
 ### 2.1 Bersihkan router (hati-hati)
 
 Jika router masih berisi konfigurasi lama, **cadangkan dulu** (Files → Backup), lalu:

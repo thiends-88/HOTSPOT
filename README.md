@@ -52,7 +52,7 @@ terhubung ke router MikroTik.
 | Integrasi MikroTik | Mode **pool** (impor `.rsc`, tanpa API) atau mode **API** (buat user otomatis) |
 | Dashboard admin | Ringkasan pendapatan, paket, stok voucher, transaksi, log, pengaturan teks portal |
 | Tanpa login pelanggan | Cukup bayar → dapat kode. Tidak ada data pribadi yang disimpan selain nomor HP opsional |
-| Idempoten & aman | Verifikasi signature webhook, token pesanan, rate limit, kubur ganda tidak menerbitkan voucher dobel |
+| Idempoten & aman | Verifikasi signature webhook, token pesanan, rate limit **per perangkat (MAC)**, kedaluwarsa ganda tidak menerbitkan voucher dobel |
 
 ---
 
@@ -210,9 +210,10 @@ dan `NODE_ENV=production` agar cookie admin memakai atribut `Secure`.
 
 ## Dokumentasi lain
 
-- **[docs/PASANG_RB941_PROXMOX.md](docs/PASANG_RB941_PROXMOX.md)** — panduan khusus MikroTik hAP lite RB941 + server portal di Proxmox (LXC/VM).
+- **[docs/PASANG_RB941_JARINGAN_KANTOR.md](docs/PASANG_RB941_JARINGAN_KANTOR.md)** — portal di **jaringan kantor** (LXC `172.23.0.133`), router tetap membuat hotspot `192.168.88.0/24` untuk pelanggan.
+- **[docs/PASANG_RB941_PROXMOX.md](docs/PASANG_RB941_PROXMOX.md)** — panduan khusus MikroTik hAP lite RB941 + server portal di Proxmox (LXC/VM) dengan portal di dalam jaringan hotspot.
 - **[docs/MULAI_DARI_NOL.md](docs/MULAI_DARI_NOL.md)** — panduan pemula: dari perangkat kosong sampai pelanggan bisa membeli voucher (termasuk rekomendasi QRIS statis vs Midtrans).
-- **[deploy/mikrotik/](deploy/mikrotik/)** — skrip router siap tempel (`hap-lite-rb941.rsc`, `setup-hotspot.rsc`) dan `login.html` (pengalih ke portal).
+- **[deploy/mikrotik/](deploy/mikrotik/)** — skrip router siap tempel (`hap-lite-rb941-kantor.rsc`, `hap-lite-rb941.rsc`, `setup-hotspot.rsc`) dan pengalih portal (`login-kantor.html`, `login.html`).
 - **[deploy/proxmox/](deploy/proxmox/)** — `create-lxc.sh` (buat LXC + pasang aplikasi sekali jalan) dan `provision.sh`.
 - **[docs/MIKROTIK.md](docs/MIKROTIK.md)** — topologi, perintah RouterOS, walled garden, redirect login, mode pool vs API, troubleshooting.
 - **[docs/PEMBAYARAN.md](docs/PEMBAYARAN.md)** — Midtrans, Tripay, QRIS statis, uji sandbox, cara verifikasi manual.

@@ -51,9 +51,15 @@ router.get('/packages', (req, res) => {
   res.json({ packages: listPackages().map(safePackage) });
 });
 
+// Normalisasi MAC: hotspot mengirim lewat query (?mac=) atau body.
+const clientKey = (req) => {
+  const mac = String(req.body?.mac || req.query?.mac || '').trim().toUpperCase();
+  return mac || `ip:${req.ip}`;
+};
+
 router.post(
   '/orders',
-  rateLimit({ windowMs: 10 * 60_000, max: 15 }),
+  rateLimit({ windowMs: 10 * 60_000, max: 15, key: clientKey }),
   async (req, res) => {
     const { package_id: packageId, phone, mac } = req.body || {};
     if (!packageId) return res.status(400).json({ error: 'Paket belum dipilih' });

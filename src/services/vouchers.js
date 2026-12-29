@@ -14,6 +14,15 @@ export function generateCode(length = 8) {
   return raw;
 }
 
+/** Durasi dalam format RouterOS: 60m -> 1h, 1440m -> 1d */
+function rosDuration(minutes) {
+  const m = Number(minutes) || 0;
+  if (m <= 0) return null;
+  if (m % 1440 === 0) return `${m / 1440}d`;
+  if (m % 60 === 0) return `${m / 60}h`;
+  return `${m}m`;
+}
+
 export const formatCode = (raw) => raw.replace(/(.{4})(?=.)/g, '$1-');
 export const normalizeCode = (code) => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -151,8 +160,9 @@ export function buildRouterScript(voucherList) {
       `add name="${v.code}" password="${v.code}" profile="${profile}"`,
       `comment="order ${v.order_id || '-'}"`,
     ];
+    if (pkg.rate_limit) parts.push(`rate-limit=${pkg.rate_limit}`);
     if (pkg.quota_mb) parts.push(`limit-bytes-total=${pkg.quota_mb * 1024 * 1024}`);
-    else if (pkg.duration_minutes) parts.push(`limit-uptime=${pkg.duration_minutes}m`);
+    else if (pkg.duration_minutes) parts.push(`limit-uptime=${rosDuration(pkg.duration_minutes)}`);
     lines.push(parts.join(' '));
   }
   return lines.join('\n') + '\n';

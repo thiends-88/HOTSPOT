@@ -74,6 +74,9 @@ di menu **Transaksi**.
 
 ## Coba dulu (mode demo)
 
+> Baru pertama kali? Ikuti **[docs/MULAI_DARI_NOL.md](docs/MULAI_DARI_NOL.md)** untuk pemasangan
+> bertahap: server portal → router MikroTik → stok voucher → pembayaran.
+
 Prasyarat: **Node.js 22.13+ (disarankan 22 LTS terbaru atau 24)** (memakai modul `node:sqlite` bawaan, tanpa kompilasi native).
 
 ```bash
@@ -207,6 +210,8 @@ dan `NODE_ENV=production` agar cookie admin memakai atribut `Secure`.
 
 ## Dokumentasi lain
 
+- **[docs/MULAI_DARI_NOL.md](docs/MULAI_DARI_NOL.md)** — panduan pemula: dari perangkat kosong sampai pelanggan bisa membeli voucher (termasuk rekomendasi QRIS statis vs Midtrans).
+- **[deploy/mikrotik/](deploy/mikrotik/)** — `setup-hotspot.rsc` (konfigurasi router sekali tempel) dan `login.html` (pengalih ke portal).
 - **[docs/MIKROTIK.md](docs/MIKROTIK.md)** — topologi, perintah RouterOS, walled garden, redirect login, mode pool vs API, troubleshooting.
 - **[docs/PEMBAYARAN.md](docs/PEMBAYARAN.md)** — Midtrans, Tripay, QRIS statis, uji sandbox, cara verifikasi manual.
 - **[docs/OPERASIONAL.md](docs/OPERASIONAL.md)** — rutinitas harian, stok habis, refund, laporan, backup, FAQ.
@@ -236,7 +241,7 @@ src/
   routes/webhook.js      Callback payment gateway
   routes/admin.js        API admin (sesi cookie + HMAC)
 test/                    Unit test QRIS + uji end-to-end alur pembelian
-deploy/                  systemd, nginx, docker
+deploy/                  systemd, nginx, docker, skrip MikroTik (setup-hotspot.rsc, login.html)
 ```
 
 Lisensi: MIT. Silakan modifikasi sesuai kebutuhan.

@@ -145,12 +145,21 @@
 
   // ---------- login ----------
   function showLogin() {
-    $('#loginView').hidden = false;
-    $('#appView').hidden = true;
+    const login = $('#loginView');
+    const app = $('#appView');
+    login.hidden = false;
+    login.style.display = 'grid';
+    app.hidden = true;
+    app.style.display = 'none';
   }
   function showApp() {
-    $('#loginView').hidden = true;
-    $('#appView').hidden = false;
+    const login = $('#loginView');
+    const app = $('#appView');
+    login.hidden = true;
+    login.style.display = 'none';
+    app.hidden = false;
+    app.style.display = 'grid';
+    window.scrollTo({ top: 0 });
   }
 
   async function checkSession() {

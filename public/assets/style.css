@@ -1,3 +1,6 @@
+/* Atribut hidden harus selalu menyembunyikan elemen (mengalahkan display:grid/flex) */
+[hidden] { display: none !important; }
+
 :root {
   --ink: #0b1020;
   --ink-soft: #3d4761;

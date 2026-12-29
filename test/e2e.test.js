@@ -160,6 +160,18 @@ test('admin: login, ringkasan, dan persetujuan manual', async () => {
   });
   assert.equal(bearerOverview.status, 200);
 
+  // Jalur cadangan yang tahan proxy: header X-Admin-Token dan ?token=
+  const viaCustomHeader = await fetch(`${BASE}/api/admin/overview`, {
+    headers: { 'X-Admin-Token': loginBody.token },
+  });
+  assert.equal(viaCustomHeader.status, 200);
+
+  const viaQuery = await fetch(`${BASE}/api/admin/overview?token=${encodeURIComponent(loginBody.token)}`);
+  assert.equal(viaQuery.status, 200);
+
+  const bogus = await fetch(`${BASE}/api/admin/overview?token=palsu`);
+  assert.equal(bogus.status, 401);
+
   const overview = await api('/api/admin/overview');
   assert.equal(overview.status, 200);
   const data = await overview.json();

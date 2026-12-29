@@ -52,11 +52,23 @@ function parseCookies(req) {
   return out;
 }
 
-/** Token sesi bisa datang dari cookie (utama) atau header Authorization (cadangan).
- *  Header berguna untuk webview captive portal / iframe yang memblokir cookie. */
+/** Token sesi bisa datang lewat beberapa jalur, karena sebagian proxy/webview
+ *  membuang header Authorization atau memblokir cookie:
+ *   1. header  X-Admin-Token   (jalur utama di dashboard)
+ *   2. query   ?token=…        (cadangan yang tahan semua proxy)
+ *   3. header  Authorization: Bearer …
+ *   4. cookie  hs_admin        (jalur normal di browser biasa)
+ */
 function tokenFromRequest(req) {
+  const custom = (req.get('x-admin-token') || '').trim();
+  if (custom) return custom;
+
+  const fromQuery = req.query?.token ?? req.body?.token;
+  if (fromQuery) return String(fromQuery).trim();
+
   const auth = req.get('authorization') || '';
   if (/^bearer /i.test(auth)) return auth.slice(7).trim();
+
   return parseCookies(req)[SESSION_COOKIE] || null;
 }
 
@@ -65,8 +77,14 @@ function isAuthed(req) {
 }
 
 function requireAuth(req, res, next) {
-  if (!isAuthed(req)) return res.status(401).json({ error: 'Sesi berakhir, sila login ulang' });
-  next();
+  if (isAuthed(req)) return next();
+
+  // Catat hanya bila klien memang mengirim token tetapi ditolak (token kedaluwarsa
+  // atau cara pengirimannya diblokir) — membantu diagnosa.
+  if (tokenFromRequest(req)) {
+    logEvent('admin.auth_invalid', { message: `Token ditolak pada ${req.method} ${req.path}` });
+  }
+  return res.status(401).json({ error: 'Sesi berakhir, sila login ulang' });
 }
 
 function passwordMatches(input) {
@@ -127,7 +145,9 @@ router.post('/login', (req, res) => {
     secure: config.isProduction && Boolean(config.publicUrl.startsWith('https://')),
   });
   logEvent('admin.login', { message: `Login admin dari ${req.ip}` });
-  // Token juga dikirim di body: dipakai bila cookie diblokir (iframe/webview).
+  // Token dikirim lewat body DAN header respons: dipakai bila cookie diblokir
+  // atau body tidak terbaca di iframe/webview tertentu.
+  res.set('X-Session-Token', token);
   res.json({ ok: true, token, expires_in_ms: SESSION_TTL_MS });
 });
 
@@ -137,8 +157,20 @@ router.post('/logout', (req, res) => {
 });
 
 router.get('/session', (req, res) => {
+  const authed = isAuthed(req);
+  if (!authed) {
+    // Diagnostik: catat panjang token yang sampai lewat tiap jalur (tanpa isinya).
+    const cookie = parseCookies(req)[SESSION_COOKIE] || '';
+    const custom = req.get('x-admin-token') || '';
+    const bearer = (req.get('authorization') || '').replace(/^bearer\s+/i, '');
+    const query = req.query?.token ? String(req.query.token) : '';
+    logEvent('admin.session_probe', {
+      message:
+        `cookie=${cookie.length} custom=${custom.length} bearer=${bearer.length} query=${query.length}`,
+    });
+  }
   res.json({
-    authenticated: isAuthed(req),
+    authenticated: authed,
     site_name: getSettings().site_name,
     // Hanya penanda: sandi bawaan belum diganti (nilainya tidak dikirim).
     default_password: config.adminPassword === 'admin123',

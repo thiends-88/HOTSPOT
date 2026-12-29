@@ -34,6 +34,8 @@
   // Token disimpan di memori lebih dulu: tetap bekerja walau browser memblokir
   // cookie maupun localStorage (iframe/webview captive portal, mode privat).
   let memoryToken = null;
+  // true = proxy menolak header, gunakan token di query string.
+  let forceQueryToken = false;
   const getToken = () => {
     if (memoryToken) return memoryToken;
     try {
@@ -47,17 +49,39 @@
     try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* storage diblokir */ }
   };
 
+  // Bila body respons tidak terbaca, token masih bisa diambil dari header respons.
+  async function readToken(res, body) {
+    if (body?.token) return body.token;
+    const fromHeader = res.headers?.get?.('x-session-token');
+    return fromHeader || null;
+  }
+
   async function api(path, options = {}) {
     const token = getToken();
-    const res = await fetch(path, {
+    const doFetch = (url) => fetch(url, {
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(token ? { 'X-Admin-Token': token, Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
       },
       credentials: 'same-origin',
       ...options,
     });
+
+    // Bila header pernah ditolak proxy, langsung pakai query string seterusnya.
+    const withQuery = (url) => {
+      if (!token || !forceQueryToken || /[?&]token=/.test(url)) return url;
+      return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+    };
+
+    let res = await doFetch(withQuery(path));
+    // Sebagian proxy membuang header Authorization/X-Admin-Token. Bila ditolak,
+    // coba sekali lagi dengan token di query string (tahan semua proxy).
+    if (res.status === 401 && token && !/[?&]token=/.test(path)) {
+      const sep = path.includes('?') ? '&' : '?';
+      res = await doFetch(`${path}${sep}token=${encodeURIComponent(token)}`);
+      if (res.ok) forceQueryToken = true;
+    }
     let data = {};
     try { data = await res.json(); } catch { /* ignore */ }
     if (res.status === 401) {
@@ -69,7 +93,7 @@
       throw new Error(data.error || 'Sesi berakhir, sila login ulang');
     }
     if (!res.ok) throw new Error(data.error || `Gagal (${res.status})`);
-    return data;
+    return Object.assign(data, { raw: res });
   }
 
   // ---------- modal ----------
@@ -123,8 +147,9 @@
     btn.disabled = true;
     btn.textContent = 'Memeriksa…';
     try {
-      const res = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('#loginPassword').value }) });
-      if (res.token) setToken(res.token);
+      const login = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('#loginPassword').value }) });
+      const token = await readToken(login.raw, login);
+      if (token) setToken(token);
       state.authed = true;
       showApp();
       $('#loginPassword').value = '';

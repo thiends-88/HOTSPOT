@@ -169,6 +169,6 @@
 :put ""
 :put "SELESAI (varian jaringan kantor)."
 :put "  1) Pastikan WAN dapat IP: /ip dhcp-client print  dan  /ip route print"
-:put "  2) Ganti halaman login: Files -> hotspot -> login.html (pakai login-kantor.html)"
+:put "  2) Ganti halaman login: Files -> hotspot -> login.html (pakai deploy/mikrotik/login.html)"
 :put "  3) Uji dari HP: portal http://$portalIp:$portalPort harus terbuka sebelum login"
 :put "  4) Impor voucher: dashboard -> Voucher -> Ekspor .rsc -> tempel di sini"

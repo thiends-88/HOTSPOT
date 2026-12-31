@@ -7,8 +7,7 @@ Dua file di folder ini mempercepat pemasangan:
 | `hap-lite-rb941-kantor.rsc` | **Varian jaringan kantor**: portal di LXC `172.23.0.133:8080`, router tetap membuat hotspot `192.168.88.0/24`. Walled garden diarahkan ke portal, tanpa `ip-binding` bypass. |
 | `hap-lite-rb941.rsc` | **Khusus hAP lite RB941-2nD (portal di dalam jaringan hotspot)**: 4 port + WiFi terbuka, DHCP client di `ether1`, bypass server portal & host Proxmox. |
 | `setup-hotspot.rsc` | Versi umum: bridge, IP, DHCP, NAT, hotspot, walled garden, profil paket. |
-| `login-kantor.html` | Pengalih portal untuk skenario kantor (`http://172.23.0.133:8080/`). Timpa `login.html` di folder `hotspot`. |
-| `login.html` | Pengalih portal versi lama (server di `192.168.88.x`). |
+| `login.html` | **Halaman pengalih portal** yang dipasang di router. Sudah menunjuk ke `http://172.23.0.133:8080/`; ubah alamatnya di tiga tempat (lihat catatan di dalam file) bila IP server berubah. |
 
 Pilih panduan sesuai jaringan:
 
@@ -50,5 +49,5 @@ Panduan lengkap langkah demi langkah: [`docs/MULAI_DARI_NOL.md`](../../docs/MULA
 Kalau portal dipasang di jaringan kantor (LXC `172.23.0.133`, gateway `172.23.0.129`),
 jangan pakai `hap-lite-rb941.rsc`: skrip itu menganggap server portal berada di
 `192.168.88.0/24` sehingga pelanggan tidak akan pernah bisa membuka portal. Gunakan
-`hap-lite-rb941-kantor.rsc` + `login-kantor.html`, dan set `MIKROTIK_MODE=pool` di
+`hap-lite-rb941-kantor.rsc` + `login.html`, dan set `MIKROTIK_MODE=pool` di
 server portal (mode API tidak bisa menyeberang NAT kantor).

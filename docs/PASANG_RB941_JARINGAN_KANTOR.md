@@ -157,7 +157,7 @@ Lalu tempel seluruh isi di **Winbox → New Terminal**. Skrip mengatur:
 
 ### B2. Ganti halaman login
 
-Pakai [`deploy/mikrotik/login-kantor.html`](../deploy/mikrotik/login-kantor.html)
+Pakai [`deploy/mikrotik/login.html`](../deploy/mikrotik/login.html)
 (alamat portal sudah `172.23.0.133:8080`).
 
 Winbox → **Files → hotspot** → unduh `login.html` lama sebagai cadangan →
@@ -238,7 +238,7 @@ IP pelanggan terlihat benar, dan walled garden tidak diperlukan lagi.
 - [ ] `.env`: `PUBLIC_URL=http://172.23.0.133:8080`, `MIKROTIK_MODE=pool`
 - [ ] Skrip router varian kantor dijalankan, `ether1` mendapat IP kantor
 - [ ] `/ip hotspot walled-garden ip print` menampilkan `172.23.0.133`
-- [ ] `login.html` router memakai `login-kantor.html`
+- [ ] `login.html` router sudah diganti dengan berkas dari `deploy/mikrotik/login.html`
 - [ ] HP pelanggan: portal terbuka → voucher → login → internet
 - [ ] `.env` admin password & `SESSION_SECRET` sudah diganti
 - [ ] Voucher diimpor (`/ip hotspot user print count-only`)

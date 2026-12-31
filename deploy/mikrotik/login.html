@@ -5,47 +5,104 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Menyambungkan ke halaman voucher…</title>
 <!--
-  HALAMAN LOGIN PENGGALIH (captive portal redirect)
-  =================================================
-  1. Ganti 192.168.88.10:8080 dengan alamat server portal Anda.
-  2. Unggah file ini menimpa "login.html" di folder hotspot router:
-     Winbox → Files → hotspot → klik dua kali login.html → tempel isi ini → Save.
-  3. Variabel $(mac), $(ip), $(link-orig) diisi otomatis oleh hotspot MikroTik.
+  =====================================================================
+  HALAMAN PENGALIH PORTAL — dipasang di router MikroTik
+  =====================================================================
+  Tugas file ini cuma satu: memindahkan pelanggan yang baru tersambung
+  WiFi ke portal pembelian voucher di server.
+
+  ALAMAT PORTAL — ubah di TIGA tempat bila IP/port server berubah:
+    1. baris "var PORTAL" di skrip di bawah ini
+    2. <meta http-equiv="refresh"> (cadangan bila JavaScript dimatikan)
+    3. tautan href pada tombol "Buka halaman voucher"
+  Alamat sekarang: http://172.23.0.133:8080  (LXC di jaringan kantor)
+
+  CARA PASANG
+    1. Winbox -> Files -> masuk folder "hotspot".
+    2. Ganti nama login.html bawaan menjadi login.html.bak (cadangan).
+    3. Seret file ini (login.html) ke folder "hotspot" tadi.
+  Variabel $(mac) dan $(ip) diisi otomatis oleh hotspot MikroTik,
+  jangan dihapus atau diubah namanya.
 -->
 <script>
-  var PORTAL = "http://192.168.88.10:8080/";
-  var params = "?mac=$(mac)&ip=$(ip)";
-  location.replace(PORTAL + params);
+  var PORTAL = "http://172.23.0.133:8080/";   /* (1) alamat portal */
+  var TARGET = PORTAL + "?mac=$(mac)&ip=$(ip)";
+  /* Pelanggan langsung dipindahkan; halaman ini hanya terlihat sekilas
+     atau bila portal lambat/ belum terjangkau. */
+  location.replace(TARGET);
 </script>
-<meta http-equiv="refresh" content="0; url=http://192.168.88.10:8080/?mac=$(mac)&ip=$(ip)">
+<noscript>
+  <meta http-equiv="refresh" content="0; url=http://172.23.0.133:8080/?mac=$(mac)&ip=$(ip)">
+</noscript>
 <style>
+  * { box-sizing: border-box; }
   body {
     margin: 0; min-height: 100vh; display: grid; place-items: center;
+    padding: 24px; text-align: center;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    background: #0b1020; color: #e8edf9; text-align: center; padding: 24px;
+    color: #e9eefb;
+    background:
+      radial-gradient(680px 420px at 78% -14%, rgba(34, 211, 167, .22), transparent 60%),
+      linear-gradient(160deg, #070e1c 0%, #0b1226 55%, #070e1c 100%);
   }
-  .box { max-width: 340px; }
-  .dot {
-    width: 54px; height: 54px; border-radius: 16px; margin: 0 auto 18px;
-    background: #16c79a; display: grid; place-items: center;
-    color: #052c22; font-weight: 800; font-size: 20px;
+  .box { width: 100%; max-width: 340px; }
+  .ring {
+    width: 46px; height: 46px; margin: 0 auto 18px; border-radius: 50%;
+    border: 3px solid rgba(34, 211, 167, .22); border-top-color: #22d3a7;
+    animation: spin 900ms linear infinite;
   }
-  p { color: #a9b4cd; font-size: 14px; line-height: 1.6; }
-  a {
-    display: inline-block; margin-top: 14px; padding: 12px 20px; border-radius: 12px;
-    background: #16c79a; color: #052c22; text-decoration: none; font-weight: 600; font-size: 14px;
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .ring { animation: none; border-top-color: rgba(34, 211, 167, .22); }
+  }
+  .kicker {
+    display: block; margin: 0 0 8px;
+    font-size: 10px; font-weight: 700; letter-spacing: .22em;
+    text-transform: uppercase; color: #7ff0cf;
+  }
+  h1 { font-size: 18px; line-height: 1.35; margin: 0 0 10px; }
+  p { margin: 0; color: #a9b4cd; font-size: 14px; line-height: 1.65; }
+  .addr {
+    display: inline-block; margin-top: 12px; padding: 5px 10px; border-radius: 8px;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
+    color: #7ef2cf; background: rgba(34, 211, 167, .1);
+    border: 1px solid rgba(34, 211, 167, .25);
+  }
+  .hint { margin-top: 18px; padding: 12px; border-radius: 12px;
+    background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); }
+  .hint p { font-size: 12.5px; }
+  a.btn {
+    display: inline-block; margin-top: 16px; padding: 12px 20px; border-radius: 12px;
+    background: #22d3a7; color: #05261d; text-decoration: none;
+    font-weight: 700; font-size: 14px;
   }
 </style>
 </head>
 <body>
   <div class="box">
-    <div class="dot">HS</div>
-    <h1 style="font-size:18px;margin:0 0 8px">Mengalihkan ke halaman voucher…</h1>
-    <p>Anda akan diarahkan ke halaman pembelian voucher hotspot.</p>
+    <div class="ring" aria-hidden="true"></div>
+    <span class="kicker">Reliable Broadband Access</span>
+    <h1>Mengalihkan ke halaman voucher…</h1>
+    <p>Sebentar lagi Anda masuk ke halaman pembelian voucher hotspot.</p>
+    <p class="addr">http://172.23.0.133:8080</p>
+    <a class="btn" href="http://172.23.0.133:8080/?mac=$(mac)&ip=$(ip)">Buka halaman voucher</a>
+
     <noscript>
-      <p>Aktifkan JavaScript, atau tekan tombol di bawah ini.</p>
+      <p style="margin-top:12px">JavaScript dimatikan. Tekan tombol di atas untuk melanjutkan.</p>
     </noscript>
-    <a href="http://192.168.88.10:8080/?mac=$(mac)&ip=$(ip)">Buka halaman voucher</a>
+
+    <div class="hint" id="hint" hidden>
+      <p><b>Halaman ini tidak berpindah sendiri?</b><br>
+      Berarti server portal belum bisa dijangkau. Coba tekan tombol di atas,
+      atau hubungi operator dan sebutkan alamat <span class="addr">172.23.0.133:8080</span>.</p>
+    </div>
   </div>
+  <script>
+    /* Bila setelah 5 detik browser masih di halaman ini, tampilkan bantuan. */
+    setTimeout(function () {
+      var hint = document.getElementById("hint");
+      if (hint) { hint.hidden = false; }
+    }, 5000);
+  </script>
 </body>
 </html>

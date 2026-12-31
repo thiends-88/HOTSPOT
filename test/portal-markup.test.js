@@ -46,38 +46,51 @@ test('CSS menjaga kolom teks tetap di kolom kedua dan rapi di desktop', () => {
 test('aset CSS diberi versi agar cache portal tidak menyajikan berkas lama', () => {
   const version = html.match(/style\.css\?v=(\d+)/);
   assert.ok(version, 'style.css harus memakai ?v=');
-  assert.ok(Number(version[1]) >= 12, 'versi aset harus dinaikkan setelah perubahan tampilan');
+  assert.ok(Number(version[1]) >= 13, 'versi aset harus dinaikkan setelah perubahan tampilan');
 });
 
 test('ilustrasi hero memakai aset lokal dan punya animasi yang bisa dimatikan', () => {
-  const art = html.match(/<picture class="hero-art"[^>]*>([\s\S]*?)<\/picture>/);
-  assert.ok(art, 'hero harus punya <picture class="hero-art">');
+  const art = html.match(/<div class="hero-art"[^>]*>([\s\S]*?)<\/div>/);
+  assert.ok(art, 'hero harus punya <div class="hero-art">');
 
-  // Portal harus tetap tampil walau pelanggan belum punya internet:
-  // semua gambar wajib berasal dari server sendiri.
+  // Tiga ilustrasi bergantian: gaming -> browsing -> streaming
+  const frames = art[1].match(/<picture class="art-frame">[\s\S]*?<\/picture>/g) || [];
+  assert.equal(frames.length, 3, 'harus ada 3 ilustrasi bergantian');
+
+  for (const name of ['hero-gaming', 'hero-browsing', 'hero-streaming']) {
+    assert.match(art[1], new RegExp(`${name}\\.webp`), `${name}: sertakan versi WebP`);
+    assert.match(art[1], new RegExp(`${name}\\.png`), `${name}: sertakan PNG sebagai cadangan`);
+
+    for (const ext of ['webp', 'png']) {
+      const p = path.join(root, `public/assets/${name}.${ext}`);
+      assert.ok(fs.existsSync(p), `${name}.${ext} harus ada`);
+      assert.ok(fs.statSync(p).size > 0, `${name}.${ext} tidak boleh kosong`);
+    }
+    // Batasi ukuran agar portal tetap ringan di HP pelanggan.
+    const png = fs.statSync(path.join(root, `public/assets/${name}.png`)).size;
+    assert.ok(png < 250_000, `${name}.png terlalu besar (${png} byte)`);
+  }
+
+  // Semua aset wajib lokal: portal harus tampil walau pelanggan belum punya internet.
   for (const url of art[1].match(/(?:src|srcset)="([^"]+)"/g) || []) {
     assert.match(url, /"\/assets\//, `aset hero harus lokal, bukan CDN: ${url}`);
   }
-  assert.match(art[1], /hero-gaming\.webp/, 'sertakan versi WebP');
-  assert.match(art[1], /hero-gaming\.png/, 'sertakan PNG sebagai cadangan');
 
-  for (const file of ['webp', 'png']) {
-    const p = path.join(root, `public/assets/hero-gaming.${file}`);
-    assert.ok(fs.existsSync(p), `berkas ${file} harus ada`);
-    assert.ok(fs.statSync(p).size > 0, `berkas ${file} tidak boleh kosong`);
-  }
-  // Batasi ukuran agar tetap ringan di HP pelanggan.
-  const png = fs.statSync(path.join(root, 'public/assets/hero-gaming.png')).size;
-  assert.ok(png < 250_000, `hero-gaming.png terlalu besar (${png} byte)`);
-
-  assert.ok(fs.readFileSync(path.join(root, 'public/assets/hero-gaming.png')).length > 0);
   assert.match(css, /@keyframes heroFloat/, 'animasi mengapung harus ada');
+  assert.match(css, /@keyframes artCycle/, 'animasi pergantian ilustrasi harus ada');
+  assert.match(css, /nth-child\(2\) img \{[^}]*7s/, 'ilustrasi ke-2 mulai pada detik ke-7');
+  assert.match(css, /nth-child\(3\) img \{[^}]*14s/, 'ilustrasi ke-3 mulai pada detik ke-14');
   assert.match(css, /\.hero-art::before \{[^}]*radial-gradient/, 'ilustrasi butuh glow di belakangnya');
   assert.match(css, /\.hero-art img \{[^}]*closest-side/, 'mask ilustrasi harus melembutkan tepi');
   assert.match(
     css,
-    /@media \(prefers-reduced-motion: reduce\)[\s\S]{0,120}\.hero-art img \{ animation: none; \}/,
+    /@media \(prefers-reduced-motion: reduce\)[\s\S]{0,200}\.hero-art img \{ animation: none; \}/,
     'animasi wajib bisa dimatikan untuk pengguna yang mengurangi gerak',
+  );
+  assert.match(
+    css,
+    /prefers-reduced-motion[\s\S]{0,200}\.art-frame:nth-child\(2\), \.art-frame:nth-child\(3\) \{ display: none; \}/,
+    'saat gerak dikurangi hanya ilustrasi pertama yang tampil',
   );
 });
 

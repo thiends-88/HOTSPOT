@@ -87,7 +87,8 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
   display: grid;
   width: fit-content; margin-inline: auto;
 }
-/* Tiga ilustrasi bertumpuk di sel grid yang sama, bergantian tiap 7 detik */
+/* Enam ilustrasi bertumpuk di sel grid yang sama, bergantian tiap 7 detik.
+   Siklus penuh = 6 x 7 detik = 42 detik, lalu berulang dari awal. */
 .art-frame { grid-area: 1 / 1; display: grid; place-items: center; }
 /* Cahaya lembut di belakang ilustrasi supaya tidak terlihat "menempel" */
 .hero-art::before {
@@ -102,17 +103,23 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
   filter: drop-shadow(0 12px 26px rgba(9,18,40,.55));
   -webkit-mask-image: radial-gradient(circle closest-side at 50% 50%, #000 74%, transparent 100%);
   mask-image: radial-gradient(circle closest-side at 50% 50%, #000 74%, transparent 100%);
-  animation: heroFloat 6.5s ease-in-out infinite, artCycle 21s ease-in-out infinite;
+  animation: heroFloat 6.5s ease-in-out infinite, artCycle 42s ease-in-out infinite;
   will-change: transform, opacity;
 }
+/* Ilustrasi ke-2 dst. mulai tak terlihat, lalu muncul sesuai jadwalnya */
 .art-frame:nth-child(2) img { opacity: 0; animation-delay: 0s, 7s; }
 .art-frame:nth-child(3) img { opacity: 0; animation-delay: 0s, 14s; }
-/* Gaming -> Browsing -> Streaming, masing-masing tampil 7 detik */
+.art-frame:nth-child(4) img { opacity: 0; animation-delay: 0s, 21s; }
+.art-frame:nth-child(5) img { opacity: 0; animation-delay: 0s, 28s; }
+.art-frame:nth-child(6) img { opacity: 0; animation-delay: 0s, 35s; }
+/* Gaming -> Browsing -> Streaming -> Belajar online -> Nonton TV -> Video call.
+   Tiap ilustrasi memakai keyframes yang sama, hanya digeser animation-delay-nya;
+   jendela tampilnya 0-16,7% dari 42 detik = 7 detik. */
 @keyframes artCycle {
   0% { opacity: 0; }
-  2% { opacity: 1; }
-  30% { opacity: 1; }
-  33% { opacity: 0; }
+  1% { opacity: 1; }
+  14.5% { opacity: 1; }
+  16.7% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes heroFloat {
@@ -128,7 +135,9 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
 @media (prefers-reduced-motion: reduce) {
   .hero-art img { animation: none; }
   /* Hanya ilustrasi pertama yang ditampilkan bila gerak dikurangi */
-  .art-frame:nth-child(2), .art-frame:nth-child(3) { display: none; }
+  .art-frame:nth-child(2), .art-frame:nth-child(3),
+  .art-frame:nth-child(4), .art-frame:nth-child(5),
+  .art-frame:nth-child(6) { display: none; }
 }
 /*
  * Layar lebar: ilustrasi pindah ke kanan teks, bukan menumpuk di atas.

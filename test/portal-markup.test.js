@@ -46,18 +46,23 @@ test('CSS menjaga kolom teks tetap di kolom kedua dan rapi di desktop', () => {
 test('aset CSS diberi versi agar cache portal tidak menyajikan berkas lama', () => {
   const version = html.match(/style\.css\?v=(\d+)/);
   assert.ok(version, 'style.css harus memakai ?v=');
-  assert.ok(Number(version[1]) >= 13, 'versi aset harus dinaikkan setelah perubahan tampilan');
+  assert.ok(Number(version[1]) >= 14, 'versi aset harus dinaikkan setelah perubahan tampilan');
 });
 
 test('ilustrasi hero memakai aset lokal dan punya animasi yang bisa dimatikan', () => {
   const art = html.match(/<div class="hero-art"[^>]*>([\s\S]*?)<\/div>/);
   assert.ok(art, 'hero harus punya <div class="hero-art">');
 
-  // Tiga ilustrasi bergantian: gaming -> browsing -> streaming
+  // Enam ilustrasi bergantian: gaming -> browsing -> streaming
+  // -> belajar online -> nonton TV -> video call
   const frames = art[1].match(/<picture class="art-frame">[\s\S]*?<\/picture>/g) || [];
-  assert.equal(frames.length, 3, 'harus ada 3 ilustrasi bergantian');
+  assert.equal(frames.length, 6, 'harus ada 6 ilustrasi bergantian');
 
-  for (const name of ['hero-gaming', 'hero-browsing', 'hero-streaming']) {
+  const expected = [
+    'hero-gaming', 'hero-browsing', 'hero-streaming',
+    'hero-learning', 'hero-tv', 'hero-call',
+  ];
+  for (const name of expected) {
     assert.match(art[1], new RegExp(`${name}\\.webp`), `${name}: sertakan versi WebP`);
     assert.match(art[1], new RegExp(`${name}\\.png`), `${name}: sertakan PNG sebagai cadangan`);
 
@@ -78,8 +83,16 @@ test('ilustrasi hero memakai aset lokal dan punya animasi yang bisa dimatikan', 
 
   assert.match(css, /@keyframes heroFloat/, 'animasi mengapung harus ada');
   assert.match(css, /@keyframes artCycle/, 'animasi pergantian ilustrasi harus ada');
-  assert.match(css, /nth-child\(2\) img \{[^}]*7s/, 'ilustrasi ke-2 mulai pada detik ke-7');
-  assert.match(css, /nth-child\(3\) img \{[^}]*14s/, 'ilustrasi ke-3 mulai pada detik ke-14');
+  // Tiap ilustrasi tampil 7 detik, jadi siklus penuh 6 x 7 detik = 42 detik.
+  assert.match(css, /artCycle 42s/, 'siklus animasi harus 42 detik untuk 6 ilustrasi');
+  for (let n = 2; n <= 6; n += 1) {
+    const delay = 7 * (n - 1);
+    assert.match(
+      css,
+      new RegExp(`nth-child\\(${n}\\) img \\{[^}]*${delay}s`),
+      `ilustrasi ke-${n} mulai pada detik ke-${delay}`,
+    );
+  }
   assert.match(css, /\.hero-art::before \{[^}]*radial-gradient/, 'ilustrasi butuh glow di belakangnya');
   assert.match(css, /\.hero-art img \{[^}]*closest-side/, 'mask ilustrasi harus melembutkan tepi');
   assert.match(
@@ -89,9 +102,16 @@ test('ilustrasi hero memakai aset lokal dan punya animasi yang bisa dimatikan', 
   );
   assert.match(
     css,
-    /prefers-reduced-motion[\s\S]{0,200}\.art-frame:nth-child\(2\), \.art-frame:nth-child\(3\) \{ display: none; \}/,
-    'saat gerak dikurangi hanya ilustrasi pertama yang tampil',
+    /prefers-reduced-motion[\s\S]{0,300}\.art-frame:nth-child\(6\) \{ display: none; \}/,
+    'saat gerak dikurangi ilustrasi ke-2 sampai ke-6 disembunyikan',
   );
+  for (let n = 2; n <= 6; n += 1) {
+    assert.match(
+      css.split('prefers-reduced-motion')[1].slice(0, 300),
+      new RegExp(`nth-child\\(${n}\\)`),
+      `ilustrasi ke-${n} juga harus disembunyikan saat gerak dikurangi`,
+    );
+  }
 });
 
 test('teks kicker "Reliable Broadband Access" tampil di hero', () => {

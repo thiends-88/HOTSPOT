@@ -82,12 +82,24 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
  * radial supaya menyatu dengan gradien hero, lalu diberi animasi mengapung.
  */
 .hero-inner { display: grid; gap: 10px; }
-.hero-art { display: grid; place-items: center; order: -1; margin: 0; }
+.hero-art {
+  position: relative; order: -1; margin: 0;
+  display: grid; place-items: center;
+  width: fit-content; margin-inline: auto;
+}
+/* Cahaya lembut di belakang ilustrasi supaya tidak terlihat "menempel" */
+.hero-art::before {
+  content: ""; position: absolute; inset: -12% -6%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 52%, rgba(34,211,167,.34), rgba(34,211,167,.08) 55%, transparent 72%);
+  filter: blur(10px);
+}
 .hero-art img {
-  width: clamp(104px, 26vw, 140px); height: auto; display: block;
-  filter: drop-shadow(0 14px 30px rgba(34,211,167,.35));
-  -webkit-mask-image: radial-gradient(circle at 50% 48%, #000 56%, transparent 78%);
-  mask-image: radial-gradient(circle at 50% 48%, #000 56%, transparent 78%);
+  position: relative;
+  width: clamp(96px, 24vw, 128px); height: auto; display: block;
+  filter: drop-shadow(0 12px 26px rgba(9,18,40,.55));
+  -webkit-mask-image: radial-gradient(circle closest-side at 50% 50%, #000 74%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side at 50% 50%, #000 74%, transparent 100%);
   animation: heroFloat 6.5s ease-in-out infinite;
   will-change: transform;
 }
@@ -114,8 +126,8 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
     align-items: center;
     gap: 20px;
   }
-  .hero-art { order: 0; }
-  .hero-art img { width: 168px; }
+  .hero-art { order: 0; margin-inline: 0; }
+  .hero-art img { width: 152px; }
 }
 .pill {
   display: inline-flex; align-items: center; gap: 6px;

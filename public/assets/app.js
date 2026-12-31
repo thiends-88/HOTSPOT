@@ -112,7 +112,13 @@
     const s = cfg.site;
     document.title = `Beli Voucher ${s.name}`;
     $('#siteName').textContent = s.name;
-    $('#wifiName').textContent = s.wifi_name || 'Hotspot';
+    // Sembunyikan baris kedua bila isinya sama dengan nama situs, supaya header
+    // tidak menampilkan teks kembar (mis. "Hotspot WiFi" dua kali).
+    const brandSub = $('#wifiName');
+    const subName = (s.wifi_name || '').trim();
+    const sameAsTitle = subName.toLowerCase() === String(s.name || '').trim().toLowerCase();
+    brandSub.textContent = subName;
+    brandSub.style.display = !subName || sameAsTitle ? 'none' : '';
     $('#headline').textContent = s.headline;
     $('#subheadline').textContent = s.subheadline;
     $('#footerNote').textContent = s.footer_note || '';

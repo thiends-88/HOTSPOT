@@ -46,7 +46,7 @@ test('CSS menjaga kolom teks tetap di kolom kedua dan rapi di desktop', () => {
 test('aset CSS diberi versi agar cache portal tidak menyajikan berkas lama', () => {
   const version = html.match(/style\.css\?v=(\d+)/);
   assert.ok(version, 'style.css harus memakai ?v=');
-  assert.ok(Number(version[1]) >= 11, 'versi aset harus dinaikkan setelah perubahan tampilan');
+  assert.ok(Number(version[1]) >= 12, 'versi aset harus dinaikkan setelah perubahan tampilan');
 });
 
 test('ilustrasi hero memakai aset lokal dan punya animasi yang bisa dimatikan', () => {
@@ -72,6 +72,8 @@ test('ilustrasi hero memakai aset lokal dan punya animasi yang bisa dimatikan', 
 
   assert.ok(fs.readFileSync(path.join(root, 'public/assets/hero-gaming.png')).length > 0);
   assert.match(css, /@keyframes heroFloat/, 'animasi mengapung harus ada');
+  assert.match(css, /\.hero-art::before \{[^}]*radial-gradient/, 'ilustrasi butuh glow di belakangnya');
+  assert.match(css, /\.hero-art img \{[^}]*closest-side/, 'mask ilustrasi harus melembutkan tepi');
   assert.match(
     css,
     /@media \(prefers-reduced-motion: reduce\)[\s\S]{0,120}\.hero-art img \{ animation: none; \}/,
@@ -98,6 +100,14 @@ test('hero ringkas: ilustrasi di kanan teks pada layar lebar', () => {
     /@media \(min-width: 620px\)[\s\S]*?\.hero-inner \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto/,
     'layar lebar harus dua kolom (teks + ilustrasi)',
   );
+  assert.match(css, /@media \(min-width: 620px\)[\s\S]*?\.hero-art img \{ width: 152px; \}/,
+    'ukuran ilustrasi di layar lebar harus tetap ringkas (152px)');
+});
+
+test('header tidak menampilkan nama situs dua kali', () => {
+  const js = fs.readFileSync(path.join(root, 'public/assets/app.js'), 'utf8');
+  assert.match(js, /sameAsTitle/, 'app.js harus membandingkan wifi_name dengan nama situs');
+  assert.match(js, /brandSub\.style\.display/, 'baris kedua header harus bisa disembunyikan');
 });
 
 test('portal tidak memuat aset dari domain luar', () => {

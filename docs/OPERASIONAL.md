@@ -109,6 +109,77 @@ Perubahan langsung terlihat tanpa restart (portal mengambil data saat dibuka).
 
 ---
 
+## Update aplikasi di server (setelah ada perubahan tampilan)
+
+Perubahan tampilan portal tidak berlaku sampai server mengambil versi baru. Dari LXC
+`172.23.0.133`:
+
+```bash
+# 1. Ambil versi terbaru
+sudo -u hotspot git -C /opt/hotspot-qris pull
+
+# 2. Muat ulang layanan (hanya perlu bila berkas di src/ berubah)
+sudo systemctl restart hotspot-qris
+
+# 3. Pastikan hidup dan sehat
+systemctl is-active hotspot-qris
+curl -s http://127.0.0.1:8080/healthz
+```
+
+Kalau `git pull` ditolak karena izin, sekali saja: `sudo chown -R hotspot:hotspot /opt/hotspot-qris`.
+
+**Wajib hard refresh** di browser pelanggan/perangkat uji (`Ctrl+Shift+R`), karena
+berkas CSS/gambar disimpan di cache. Versi aset juga dinaikkan setiap kali tampilan
+berubah (`style.css?v=…`, `hero-*.png?v=…`), jadi pelanggan yang membuka portal baru
+langsung mendapat versi terbaru.
+
+Data tidak hilang: `data/app.db` (paket, voucher, transaksi) tidak tersentuh oleh
+`git pull` — folder `data/` masuk `.gitignore`.
+
+### Bila memakai Docker
+
+```bash
+cd /opt/hotspot-qris
+git pull
+docker compose up -d --build
+```
+
+---
+
+## Ganti halaman login di MikroTik (`login.html`)
+
+Router menyajikan halaman `login.html` miliknya sendiri. Berkas itulah yang harus
+mengarahkan pelanggan ke portal. Versi terbaru ada di
+[`deploy/mikrotik/login.html`](../deploy/mikrotik/login.html) dan sudah menunjuk ke
+`http://172.23.0.133:8080`.
+
+Cara paling aman (hindari copy-paste yang bisa merusak isi berkas):
+
+1. Unduh `deploy/mikrotik/login.html` dari repo ke komputer Anda.
+2. Winbox → **Files** → masuk folder **hotspot**.
+3. Klik kanan `login.html` lama → **Rename** → `login.html.bak` (cadangan).
+4. Seret (drag & drop) berkas `login.html` baru ke folder **hotspot** tersebut.
+5. Verifikasi di terminal router:
+
+```
+/file print where name~"hotspot"
+/tool fetch url="http://172.23.0.133:8080/healthz" mode=http
+```
+
+Baris pertama harus menampilkan `hotspot/login.html`, baris kedua berakhir dengan
+`status: finished`.
+
+**Kalau IP server portal berubah**, ubah alamat di **tiga tempat** dalam berkas itu
+(semua ditandai komentar): `var PORTAL`, `<meta http-equiv="refresh">`, dan `href`
+tombol "Buka halaman voucher". Jangan lupa perbarui juga
+`/ip hotspot walled-garden ip` dan `HOTSPOT_LOGIN_URL` di `.env` server.
+
+**Uji hasilnya:** sambungkan HP ke WiFi hotspot → halaman voucher harus muncul
+sendiri dalam 1–2 detik. Kalau yang muncul malah halaman "Mengalihkan…" terus,
+berarti router tidak bisa menjangkau portal (cek walled garden + `fetch` di atas).
+
+---
+
 ## Tanda bahaya yang perlu diperiksa
 
 | Log | Arti | Tindakan |

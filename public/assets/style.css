@@ -64,7 +64,7 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
 /* ---------- hero ---------- */
 .hero {
   position: relative; overflow: hidden;
-  border-radius: 26px; padding: 26px 22px 22px;
+  border-radius: 26px; padding: 20px 20px 18px;
   color: #fff;
   background: linear-gradient(150deg, #0d1430 0%, #172252 55%, #10322f 100%);
   box-shadow: var(--shadow-lg);
@@ -75,6 +75,83 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
   filter: blur(6px);
 }
 .hero > * { position: relative; }
+
+/*
+ * Ilustrasi hero (aset lokal, bukan CDN — portal harus tetap tampil walau
+ * pelanggan belum punya akses internet). Tepi gambar dilebur memakai mask
+ * radial supaya menyatu dengan gradien hero, lalu diberi animasi mengapung.
+ */
+.hero-inner { display: grid; gap: 10px; }
+.hero-art {
+  position: relative; order: -1;
+  display: grid;
+  width: fit-content; margin-inline: auto;
+}
+/* Enam ilustrasi bertumpuk di sel grid yang sama, bergantian tiap 7 detik.
+   Siklus penuh = 6 x 7 detik = 42 detik, lalu berulang dari awal. */
+.art-frame { grid-area: 1 / 1; display: grid; place-items: center; }
+/* Cahaya lembut di belakang ilustrasi supaya tidak terlihat "menempel" */
+.hero-art::before {
+  content: ""; position: absolute; inset: -12% -6%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 52%, rgba(34,211,167,.34), rgba(34,211,167,.08) 55%, transparent 72%);
+  filter: blur(10px);
+}
+.hero-art img {
+  position: relative;
+  width: clamp(96px, 24vw, 128px); height: auto; display: block;
+  filter: drop-shadow(0 12px 26px rgba(9,18,40,.55));
+  -webkit-mask-image: radial-gradient(circle closest-side at 50% 50%, #000 74%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side at 50% 50%, #000 74%, transparent 100%);
+  animation: heroFloat 6.5s ease-in-out infinite, artCycle 42s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+/* Ilustrasi ke-2 dst. mulai tak terlihat, lalu muncul sesuai jadwalnya */
+.art-frame:nth-child(2) img { opacity: 0; animation-delay: 0s, 7s; }
+.art-frame:nth-child(3) img { opacity: 0; animation-delay: 0s, 14s; }
+.art-frame:nth-child(4) img { opacity: 0; animation-delay: 0s, 21s; }
+.art-frame:nth-child(5) img { opacity: 0; animation-delay: 0s, 28s; }
+.art-frame:nth-child(6) img { opacity: 0; animation-delay: 0s, 35s; }
+/* Gaming -> Browsing -> Streaming -> Belajar online -> Nonton TV -> Video call.
+   Tiap ilustrasi memakai keyframes yang sama, hanya digeser animation-delay-nya;
+   jendela tampilnya 0-16,7% dari 42 detik = 7 detik. */
+@keyframes artCycle {
+  0% { opacity: 0; }
+  1% { opacity: 1; }
+  14.5% { opacity: 1; }
+  16.7% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes heroFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+.hero-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hero-kicker {
+  display: block; margin: 0 0 6px;
+  font-size: 10px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase;
+  color: #7ff0cf;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-art img { animation: none; }
+  /* Hanya ilustrasi pertama yang ditampilkan bila gerak dikurangi */
+  .art-frame:nth-child(2), .art-frame:nth-child(3),
+  .art-frame:nth-child(4), .art-frame:nth-child(5),
+  .art-frame:nth-child(6) { display: none; }
+}
+/*
+ * Layar lebar: ilustrasi pindah ke kanan teks, bukan menumpuk di atas.
+ * Ini membuat hero jauh lebih pendek (satu baris teks + satu gambar).
+ */
+@media (min-width: 620px) {
+  .hero-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 20px;
+  }
+  .hero-art { order: 0; margin-inline: 0; }
+  .hero-art img { width: 152px; }
+}
 .pill {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 12px; font-weight: 600; letter-spacing: .01em;
@@ -84,11 +161,11 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
 }
 .pill svg { font-size: 13px; color: var(--mint); }
 .hero h1 {
-  margin: 14px 0 8px; font-size: clamp(24px, 6.6vw, 33px); line-height: 1.12;
+  margin: 0 0 7px; font-size: clamp(24px, 6.6vw, 33px); line-height: 1.12;
   letter-spacing: -.025em; font-weight: 750; max-width: 15ch;
 }
-.hero p { margin: 0 0 20px; color: #c3cbe4; font-size: 14.5px; line-height: 1.55; max-width: 42ch; }
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hero p { margin: 0 0 13px; color: #c3cbe4; font-size: 14.5px; line-height: 1.55; max-width: 42ch; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
 .step {
   display: flex; gap: 8px; align-items: center; padding: 10px;
   border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
@@ -163,16 +240,39 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
 
 /* ---------- how ---------- */
 .how { margin: 28px 0 4px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 18px; box-shadow: 0 2px 6px rgba(14,24,51,.04); }
-.how-list { list-style: none; counter-reset: s; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
-.how-list li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr; gap: 10px; }
+.how-list { list-style: none; counter-reset: s; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
+/*
+ * Nomor + satu blok teks. Isi langkah dibungkus <div class="how-body"> supaya
+ * grid hanya punya dua anak (::before dan .how-body); kalau <b> dan <span>
+ * dibiarkan sebagai anak langsung, <span> akan jatuh ke kolom 26px dan teksnya
+ * pecah satu kata per baris.
+ */
+.how-list li {
+  counter-increment: s;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 12px;
+  padding: 12px 14px;
+  background: #fbfcff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
 .how-list li::before {
-  content: counter(s); width: 24px; height: 24px; border-radius: 8px;
+  grid-column: 1;
+  content: counter(s); width: 26px; height: 26px; border-radius: 9px;
   display: grid; place-items: center; font-size: 12px; font-weight: 700;
   color: var(--mint-dark); background: #e6fbf4;
 }
-.how-list b { font-size: 13.5px; display: block; }
-.how-list span { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.how-body { grid-column: 2; min-width: 0; }
+.how-list b { font-size: 13.5px; display: block; margin-bottom: 2px; }
+.how-list span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
 .how-list em { font-style: normal; color: var(--ink-soft); font-weight: 600; }
+/* Desktop: tiga langkah sejajar supaya tidak menumpuk di kiri */
+@media (min-width: 680px) {
+  .how-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .how-list li { padding: 14px; gap: 4px 10px; }
+}
 
 footer { max-width: 760px; margin: 26px auto 0; padding: 0 16px; text-align: center; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
 footer p { margin: 0 0 4px; }

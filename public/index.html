@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1020" />
 <meta name="robots" content="noindex" />
 <title>Beli Voucher Hotspot</title>
-<link rel="stylesheet" href="/assets/style.css?v=8" />
+<link rel="stylesheet" href="/assets/style.css?v=14" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Cpath d='M8 15a11 11 0 0 1 16 0M11 19a7 7 0 0 1 10 0' stroke='%2322d3a7' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='23' r='1.8' fill='%2322d3a7'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -37,9 +37,42 @@
 <main>
   <section class="hero">
     <div class="hero-glow" aria-hidden="true"></div>
-    <span class="pill"><svg><use href="#i-bolt"/></svg> Voucher otomatis 24 jam</span>
-    <h1 id="headline">Internet cepat, bayar pakai QRIS</h1>
-    <p id="subheadline">Pilih paket, scan QRIS, kode voucher langsung terbit.</p>
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <span class="hero-kicker">Reliable Broadband Access</span>
+        <h1 id="headline">Internet cepat, bayar pakai QRIS</h1>
+        <p id="subheadline">Pilih paket, scan QRIS, kode voucher langsung terbit.</p>
+        <div class="hero-tags">
+          <span class="pill"><svg><use href="#i-bolt"/></svg> Voucher otomatis 24 jam</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <picture class="art-frame">
+          <source srcset="/assets/hero-gaming.webp?v=5" type="image/webp" />
+          <img src="/assets/hero-gaming.png?v=5" alt="" width="360" height="360" decoding="async" />
+        </picture>
+        <picture class="art-frame">
+          <source srcset="/assets/hero-browsing.webp?v=5" type="image/webp" />
+          <img src="/assets/hero-browsing.png?v=5" alt="" width="360" height="360" decoding="async" loading="lazy" />
+        </picture>
+        <picture class="art-frame">
+          <source srcset="/assets/hero-streaming.webp?v=5" type="image/webp" />
+          <img src="/assets/hero-streaming.png?v=5" alt="" width="360" height="360" decoding="async" loading="lazy" />
+        </picture>
+        <picture class="art-frame">
+          <source srcset="/assets/hero-learning.webp?v=5" type="image/webp" />
+          <img src="/assets/hero-learning.png?v=5" alt="" width="360" height="360" decoding="async" loading="lazy" />
+        </picture>
+        <picture class="art-frame">
+          <source srcset="/assets/hero-tv.webp?v=5" type="image/webp" />
+          <img src="/assets/hero-tv.png?v=5" alt="" width="360" height="360" decoding="async" loading="lazy" />
+        </picture>
+        <picture class="art-frame">
+          <source srcset="/assets/hero-call.webp?v=5" type="image/webp" />
+          <img src="/assets/hero-call.png?v=5" alt="" width="360" height="360" decoding="async" loading="lazy" />
+        </picture>
+      </div>
+    </div>
     <div class="steps">
       <div class="step"><span>1</span><div><b>Pilih paket</b><small>sesuai kebutuhan</small></div></div>
       <div class="step"><span>2</span><div><b>Scan QRIS</b><small>semua e-wallet</small></div></div>
@@ -61,9 +94,24 @@
   <section class="how">
     <h2>Setelah bayar</h2>
     <ol class="how-list">
-      <li><b>Salin kode voucher</b><span>Muncul otomatis di halaman ini setelah pembayaran berhasil.</span></li>
-      <li><b>Login ke hotspot</b><span>Tekan tombol <em>Login Otomatis</em>, atau masukkan kode sebagai username &amp; password.</span></li>
-      <li><b>Nikmati internet</b><span>Masa aktif sesuai paket yang Anda beli. Simpan kode sampai selesai.</span></li>
+      <li>
+        <div class="how-body">
+          <b>Salin kode voucher</b>
+          <span>Muncul otomatis di halaman ini setelah pembayaran berhasil.</span>
+        </div>
+      </li>
+      <li>
+        <div class="how-body">
+          <b>Login ke hotspot</b>
+          <span>Tekan tombol <em>Login Otomatis</em>, atau masukkan kode sebagai username &amp; password.</span>
+        </div>
+      </li>
+      <li>
+        <div class="how-body">
+          <b>Nikmati internet</b>
+          <span>Masa aktif sesuai paket yang Anda beli. Simpan kode sampai selesai.</span>
+        </div>
+      </li>
     </ol>
   </section>
 </main>
@@ -82,6 +130,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="/assets/app.js?v=8"></script>
+<script src="/assets/app.js?v=12"></script>
 </body>
 </html>

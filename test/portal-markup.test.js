@@ -46,5 +46,45 @@ test('CSS menjaga kolom teks tetap di kolom kedua dan rapi di desktop', () => {
 test('aset CSS diberi versi agar cache portal tidak menyajikan berkas lama', () => {
   const version = html.match(/style\.css\?v=(\d+)/);
   assert.ok(version, 'style.css harus memakai ?v=');
-  assert.ok(Number(version[1]) >= 9, 'versi aset harus dinaikkan setelah perubahan tampilan');
+  assert.ok(Number(version[1]) >= 10, 'versi aset harus dinaikkan setelah perubahan tampilan');
+});
+
+test('ilustrasi hero memakai aset lokal dan punya animasi yang bisa dimatikan', () => {
+  const art = html.match(/<picture class="hero-art"[^>]*>([\s\S]*?)<\/picture>/);
+  assert.ok(art, 'hero harus punya <picture class="hero-art">');
+
+  // Portal harus tetap tampil walau pelanggan belum punya internet:
+  // semua gambar wajib berasal dari server sendiri.
+  for (const url of art[1].match(/(?:src|srcset)="([^"]+)"/g) || []) {
+    assert.match(url, /"\/assets\//, `aset hero harus lokal, bukan CDN: ${url}`);
+  }
+  assert.match(art[1], /hero-gaming\.webp/, 'sertakan versi WebP');
+  assert.match(art[1], /hero-gaming\.png/, 'sertakan PNG sebagai cadangan');
+
+  for (const file of ['webp', 'png']) {
+    const p = path.join(root, `public/assets/hero-gaming.${file}`);
+    assert.ok(fs.existsSync(p), `berkas ${file} harus ada`);
+    assert.ok(fs.statSync(p).size > 0, `berkas ${file} tidak boleh kosong`);
+  }
+  // Batasi ukuran agar tetap ringan di HP pelanggan.
+  const png = fs.statSync(path.join(root, 'public/assets/hero-gaming.png')).size;
+  assert.ok(png < 250_000, `hero-gaming.png terlalu besar (${png} byte)`);
+
+  assert.ok(fs.readFileSync(path.join(root, 'public/assets/hero-gaming.png')).length > 0);
+  assert.match(css, /@keyframes heroFloat/, 'animasi mengapung harus ada');
+  assert.match(
+    css,
+    /@media \(prefers-reduced-motion: reduce\)[\s\S]{0,120}\.hero-art img \{ animation: none; \}/,
+    'animasi wajib bisa dimatikan untuk pengguna yang mengurangi gerak',
+  );
+});
+
+test('teks kicker "Reliable Broadband Access" tampil di hero', () => {
+  assert.match(html, /<span class="hero-kicker">Reliable Broadband Access<\/span>/);
+  assert.match(css, /\.hero-kicker \{[^}]*text-transform: uppercase/, 'kicker harus huruf kapital rapi');
+});
+
+test('portal tidak memuat aset dari domain luar', () => {
+  const external = html.match(/(?:src|href)="https?:\/\/[^"]+"/g) || [];
+  assert.deepEqual(external, [], `aset eksternal tidak boleh dipakai: ${external.join(', ')}`);
 });

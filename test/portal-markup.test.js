@@ -46,7 +46,7 @@ test('CSS menjaga kolom teks tetap di kolom kedua dan rapi di desktop', () => {
 test('aset CSS diberi versi agar cache portal tidak menyajikan berkas lama', () => {
   const version = html.match(/style\.css\?v=(\d+)/);
   assert.ok(version, 'style.css harus memakai ?v=');
-  assert.ok(Number(version[1]) >= 10, 'versi aset harus dinaikkan setelah perubahan tampilan');
+  assert.ok(Number(version[1]) >= 11, 'versi aset harus dinaikkan setelah perubahan tampilan');
 });
 
 test('ilustrasi hero memakai aset lokal dan punya animasi yang bisa dimatikan', () => {
@@ -82,6 +82,22 @@ test('ilustrasi hero memakai aset lokal dan punya animasi yang bisa dimatikan', 
 test('teks kicker "Reliable Broadband Access" tampil di hero', () => {
   assert.match(html, /<span class="hero-kicker">Reliable Broadband Access<\/span>/);
   assert.match(css, /\.hero-kicker \{[^}]*text-transform: uppercase/, 'kicker harus huruf kapital rapi');
+});
+
+test('hero ringkas: ilustrasi di kanan teks pada layar lebar', () => {
+  // Ilustrasi tidak boleh lagi menjadi anak langsung .hero (membuat hero tinggi),
+  // harus di dalam .hero-inner bersama .hero-copy.
+  const inner = html.match(/<div class="hero-inner">([\s\S]*?)<\/div>\s*<div class="steps">/);
+  assert.ok(inner, 'hero harus memakai .hero-inner');
+  assert.match(inner[1], /class="hero-copy"/, '.hero-copy harus ada');
+  assert.match(inner[1], /class="hero-art"/, 'ilustrasi harus di dalam .hero-inner');
+
+  assert.match(css, /\.hero-art \{[^}]*order: -1/, 'di HP ilustrasi tampil di atas teks');
+  assert.match(
+    css,
+    /@media \(min-width: 620px\)[\s\S]*?\.hero-inner \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto/,
+    'layar lebar harus dua kolom (teks + ilustrasi)',
+  );
 });
 
 test('portal tidak memuat aset dari domain luar', () => {
